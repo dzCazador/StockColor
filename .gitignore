@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# Builds
+dist/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+
+# Source data — personal client data, never versioned
+doc/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Import reports
+import-reports/
+
+# Logs
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
