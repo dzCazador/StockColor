@@ -58,7 +58,7 @@ Bootstrap: ~1.500–2.500 líneas de documentación y ~2.000 líneas de scaffold
 
 ## Acceptance criteria
 
-1. `odd/` contiene README, 01–12, decisiones y tasks, con el formato y las secciones del estándar.
+1. `odd/` contiene README, 01–13, decisiones y tasks, con el formato y las secciones del estándar.
 2. `npm --prefix backend run build` y `npm --prefix frontend run build` terminan exit 0.
 3. `npx tsc --noEmit` limpio en backend y frontend; `npm --prefix backend run lint` limpio.
 4. `GET /api/health` responde 200 con `database: down` sin base (arranque sin `DATABASE_URL` falla nombrándola).
@@ -70,15 +70,17 @@ Bootstrap: ~1.500–2.500 líneas de documentación y ~2.000 líneas de scaffold
 
 ## Checklist
 
-- [ ] T-01 Documentación ODD: 14 archivos en `odd/` (01–13 + decisiones) con estructura del estándar, datos reales de la planilla y decisiones de producto, incluido stock. Ruta: delegated direct. Evidencia: archivos presentes y revisados.
-- [ ] T-02 Raíz: `package.json` con `concurrently` y `.gitignore` con `doc/` ignorado. Ruta: inline. Evidencia: `git check-ignore doc/Peluqueras.xls` exit 0.
-- [ ] T-03 Backend scaffold: Nest 12 ESM, Joi, Swagger, Prisma schema (cuentas + stock), health, auth, common, oxlint, `.env.example`. Ruta: delegated direct. Evidencia: `nest build` exit 0.
-- [ ] T-04 Migración inicial: `prisma migrate diff --from-empty --script` + `prisma generate`. Ruta: per-action worker. Evidencia: SQL en `prisma/migrations/`, `prisma validate` exit 0.
-- [ ] T-05 Frontend scaffold: Next 16 export, Tailwind v4 con 5 temas, cliente API, sesión, shell, login y placeholders (incluye `/stock` y `/reposicion`). Ruta: delegated direct. Evidencia: `next build` exit 0.
-- [ ] T-06 Verificación: instalaciones, builds, lint, tsc, arranque backend con health. Ruta: per-action worker. Evidencia: salidas observadas.
-- [ ] T-07 Cierre: revisión del orquestador, commits por unidad, Estado de `git status`.
-- [ ] T-08 Catálogo Framesi Glamour y oxidantes: seed con colores y volúmenes provistos por la usuaria. Ruta: pendiente. Evidencia: 86 tonos extraídos de `doc/FRAMCOLOR GLAMOUR  2026.pdf` (agrupados en Naturals, Ambers, Natural Ashes, Ultra Lifts, Frozen, Matts, Golds, Pearls, Olives, Chocolates, Irish, Sands, Auburns, Copper Golds, Coral Blonde, Reds, Violets, Silver Violet, Cool Natural, Pure Colors). Pendiente: seed en Prisma y confirmación de volúmenes de oxidante.
+- [x] T-01 Documentación ODD: 15 archivos en `odd/` (README, 01–13 y decisiones) con estructura del estándar, datos reales de la planilla y decisiones de producto, incluido stock. Ruta: delegated direct. Evidencia: 15 `.md` presentes, títulos 01–13 correctos, sin referencias cruzadas viejas, sin nombres prohibidos.
+- [x] T-02 Raíz: `package.json` con `concurrently` y `.gitignore` con `doc/` ignorado. Ruta: inline. Evidencia: `git check-ignore` exit 0 para `doc/Peluqueras.xls`, `backend/.env` y `node_modules`.
+- [x] T-03 Backend scaffold: Nest 12 ESM, Joi, Swagger, Prisma schema (cuentas + stock), health, auth, common, oxlint, `.env.example`. Ruta: delegated direct. Evidencia: `nest build`, `oxlint` y `tsc --noEmit` exit 0; 292 paquetes instalados; rutas `/api/auth/login`, `/api/auth/me`, `/api/health` mapeadas.
+- [x] T-04 Migración inicial: `prisma migrate diff --from-empty --script` + `prisma generate`. Ruta: per-action worker. Evidencia: `20261212000000_init/migration.sql` (8.723 bytes) con `NULLS NOT DISTINCT` para variantes; `prisma validate` exit 0; cliente generado.
+- [x] T-05 Frontend scaffold: Next 16 export, Tailwind v4 con 5 temas, cliente API, sesión, shell, login y placeholders (incluye `/stock` y `/reposicion`). Ruta: delegated direct. Evidencia: `next build` exit 0 (15 rutas estáticas), `eslint` exit 0, `frontend/out` generado.
+- [x] T-06 Verificación: instalaciones, builds, lint, tsc, arranque backend con health. Ruta: per-action worker. Evidencia: backend build/lint/tsc exit 0; frontend build/lint exit 0; `GET /api/health` local 200 `{"status":"degraded","database":"down"}` sin base; health remoto 200 en Render.
+- [x] T-07 Cierre: revisión del orquestador, commits por unidad, Estado de `git status`. Evidencia: commits `2c24088`, `abbfc5d` y anteriores; push a `origin/main`; `git status` limpio.
+- [ ] T-08 Catálogo Framesi Glamour y oxidantes: seed con colores y volúmenes provistos por la usuaria. Ruta: pendiente. Evidencia: 86 tonos extraídos de `doc/FRAMCOLOR GLAMOUR  2026.pdf` (Naturals, Ambers, Natural Ashes, Ultra Lifts, Frozen, Matts, Golds, Pearls, Olives, Chocolates, Irish, Sands, Auburns, Copper Golds, Coral Blonde, Reds, Violets, Silver Violet, Cool Natural, Pure Colors). Pendiente: seed en Prisma y volúmenes de oxidante.
 - [ ] T-09 Reposición: listado de faltantes por variante (`stockDeseado - stockActual`), agrupado por marca/proveedor, con export CSV para armar el pedido. Ruta: pendiente (post-scaffold). Evidencia: pendiente.
+- [ ] T-10 Base de datos: conectar Supabase con Session pooler (IPv4), `prisma migrate deploy` y crear la cuenta ADMIN. Ruta: pendiente. Evidencia: bloqueado por connection string del pooler; el host directo resuelve solo IPv6 y da P1001.
+- [~] T-11 Despliegue Render: servicio `https://stockcolor.onrender.com` con `/api/health` 200 (`database: down`); falta configurar la base y CORS de producción. Ruta: dashboard. Evidencia: health remoto 200.
 
 ## Progress
 
@@ -88,19 +90,25 @@ Ampliación de alcance 2026-12-12: la usuaria agrega control de stock. Productos
 
 Segunda ampliación 2026-12-12: cada producto o variante lleva `stockDeseado` (objetivo de reposición) además de `stockActual`; el faltante `max(0, stockDeseado - stockActual)` alimenta el listado de pedidos (T-09).
 
-Corrección 2026-12-12: una sola cuenta `ADMIN` (titular) en v1; `CONSULTA` solo futuro. No se admiten cuentas ni roles de operadora.
+Corrección 2026-12-12: una sola cuenta `ADMIN` (titular) en v1; `CONSULTA` solo futuro. No se admiten cuentas ni roles operativos adicionales.
 
 Corrección 2026-12-12: toda clienta tiene cuenta corriente y planilla de compras en el sistema. La importación no replica la ausencia de pestaña: crea la clienta y registra el saldo de `Valores` como movimiento de apertura auditado, sin inventar compras.
 
+Cierre del bootstrap 2026-12-12: docs, backend, frontend y migración verificados y publicados en `origin/main`; Render `https://stockcolor.onrender.com` responde health 200. Queda pendiente conectar Supabase (Session pooler), correr `migrate deploy`, crear ADMIN y cargar el catálogo (T-08/T-10).
+
 ## Verification evidence
 
-Pendiente.
+- Docs: 15 archivos `odd/*.md` (01–13, README, decisiones) + este task; títulos y orden verificados; `grep` de nombres prohibidos = 0.
+- Backend: `npm install` 292 paquetes; `nest build` exit 0; `oxlint src/` exit 0; `tsc --noEmit` exit 0; `prisma validate` exit 0 con env de prueba; `prisma generate` exit 0; `GET /api/health` local 200 `{"status":"degraded","database":"down"}`.
+- Frontend: `npm install` 434 paquetes; `next build` exit 0 (15 rutas estáticas); `eslint` exit 0; `frontend/out/*.html` presente.
+- Repo: `git status` limpio; 4 commits de bootstrap; `origin/main` = `2c24088`; Render `https://stockcolor.onrender.com/api/health` 200 `{"status":"degraded","database":"down"}`.
+- Pendiente de evidencia real: conexión Supabase, `migrate deploy`, alta de ADMIN y smoke productivo.
 
 ## Open risks
 
 - El esquema Prisma puede requerir ajustes al implementar la importación (bloques sin fecha, ajustes negativos, comprobantes duplicados).
-- La lista de colores Framesi Glamour y los volúmenes reales de oxidante que maneja la peluquería pueden no coincidir con la oferta pública del fabricante; el catálogo se carga con lo que confirme la usuaria.
-- Sin base de datos disponible en este equipo: la migración se genera offline y el health se prueba en estado `down`.
+- Sin base de datos conectada todavía: el host directo de Supabase resuelve solo IPv6 (P1001); se necesita el connection string del Session pooler IPv4 para migrar.
+- El catálogo Framesi y los volúmenes reales de oxidante pueden no coincidir con la oferta pública del fabricante; se cargan con lo que confirme la usuaria.
 - La planilla sigue siendo la fuente de verdad hasta que exista importación verificada; no se borra ni se modifica.
 
 ## Next step
