@@ -1,0 +1,257 @@
+// Fuente de verdad: odd/04-modelo-de-datos.md (no editarlo).
+// Los detalles de índices/restricciones que Prisma no puede expresar (NULLS NOT DISTINCT)
+// se aplican como SQL manual en la migración inicial.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum LedgerEntryType {
+  COMPRA
+  PAGO
+  AJUSTE
+  RESTRUCTURE
+}
+
+enum PaymentMethod {
+  EFECTIVO
+  TRANSFERENCIA
+  MERCADO_PAGO
+  TARJETA
+  OTRO
+}
+
+enum LedgerOrigin {
+  MANUAL
+  IMPORTACION
+}
+
+enum ReceiptStatus {
+  IMPORTADO
+  CONCILIADO
+  REVISAR
+}
+
+enum ProductCategory {
+  TINTURA
+  OXIDANTE
+  TRATAMIENTO
+  ACCESORIO
+  OTRO
+}
+
+enum StockMovementType {
+  ENTRADA
+  SALIDA
+  AJUSTE
+}
+
+enum StockMovementReason {
+  COMPRA_PROVEEDOR
+  VENTA
+  AJUSTE_INVENTARIO
+  DEVOLUCION
+  OTRO
+}
+
+enum UserRole {
+  ADMIN
+  CONSULTA
+}
+
+enum AuditAction {
+  CREAR
+  MODIFICAR
+  ELIMINAR
+  LOGIN
+  IMPORTAR
+}
+
+enum ImportStatus {
+  PENDIENTE
+  EN_CURSO
+  COMPLETADO
+  FALLIDO
+}
+
+model Client {
+  id                String        @id @default(uuid())
+  nombre            String
+  nombreNormalizado String        @unique
+  alias             String?
+  telefono          String?
+  activo            Boolean       @default(true)
+  creadoEn          DateTime      @default(now())
+  actualizadoEn     DateTime      @updatedAt
+
+  movimientos  LedgerEntry[]
+  comprobantes Receipt[]
+
+  @@index([activo])
+}
+
+model LedgerEntry {
+  id             String          @id @default(uuid())
+  clienteId      String
+  fecha          DateTime        @db.Date
+  tipo           LedgerEntryType
+  concepto       String
+  importe        Decimal         @db.Decimal(12, 2)
+  medioPago      PaymentMethod?
+  origen         LedgerOrigin    @default(MANUAL)
+  comprobanteId  String?         @unique
+  nota           String?
+  creadoPorId    String?
+  creadoEn       DateTime        @default(now())
+
+  cliente     Client   @relation(fields: [clienteId], references: [id], onDelete: Restrict)
+  comprobante Receipt? @relation(fields: [comprobanteId], references: [id], onDelete: SetNull)
+  creadoPor   User?    @relation("LedgerCreadoPor", fields: [creadoPorId], references: [id], onDelete: SetNull)
+
+  @@index([clienteId, fecha])
+  @@index([tipo])
+}
+
+model Receipt {
+  id            String        @id @default(uuid())
+  clienteId     String
+  fecha         DateTime      @db.Date
+  numero        String?
+  descripcion   String?
+  total         Decimal       @db.Decimal(12, 2)
+  estado        ReceiptStatus @default(IMPORTADO)
+  origenArchivo String?
+  creadoEn      DateTime      @default(now())
+
+  cliente          Client          @relation(fields: [clienteId], references: [id], onDelete: Restrict)
+  items            ReceiptItem[]
+  movimiento       LedgerEntry?
+  movimientosStock StockMovement[]
+
+  @@index([clienteId, fecha])
+}
+
+model ReceiptItem {
+  id             String           @id @default(uuid())
+  comprobanteId  String
+  orden          Int
+  codigo         String?
+  descripcion    String
+  tipoProducto   ProductCategory?
+  contenido      String?
+  cantidad       Decimal          @db.Decimal(10, 2)
+  valorUnitario  Decimal          @db.Decimal(12, 2)
+  subtotal       Decimal          @db.Decimal(12, 2)
+  descuento      Decimal          @default(0) @db.Decimal(12, 2)
+  total          Decimal          @db.Decimal(12, 2)
+  varianteId     String?
+
+  comprobante Receipt         @relation(fields: [comprobanteId], references: [id], onDelete: Cascade)
+  variante    ProductVariant? @relation(fields: [varianteId], references: [id], onDelete: SetNull)
+
+  @@unique([comprobanteId, orden])
+}
+
+model Product {
+  id            String          @id @default(uuid())
+  nombre        String
+  marca         String?
+  categoria     ProductCategory @default(OTRO)
+  activo        Boolean         @default(true)
+  creadoEn      DateTime        @default(now())
+  actualizadoEn DateTime        @updatedAt
+
+  variantes ProductVariant[]
+
+  @@index([categoria, activo])
+}
+
+model ProductVariant {
+  id            String   @id @default(uuid())
+  productoId    String
+  sku           String?
+  color         String?
+  volumen       Int?
+  stockActual   Decimal  @default(0) @db.Decimal(12, 2)
+  stockDeseado  Decimal  @default(0) @db.Decimal(12, 2)
+  activo        Boolean  @default(true)
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  producto          Product         @relation(fields: [productoId], references: [id], onDelete: Restrict)
+  movimientos       StockMovement[]
+  itemsComprobante  ReceiptItem[]
+
+  // Postgres permite NULLs duplicados en unique compuestos; la migración inicial
+  // debe recrear esta restricción como UNIQUE NULLS NOT DISTINCT.
+  @@unique([productoId, color, volumen])
+  @@index([productoId])
+}
+
+model StockMovement {
+  id             String              @id @default(uuid())
+  varianteId     String
+  tipo           StockMovementType
+  cantidad       Decimal             @db.Decimal(12, 2) // Con signo: positivo entrada, negativo salida/ajuste según convención.
+  motivo         StockMovementReason
+  comprobanteId  String?
+  nota           String?
+  creadoPorId    String?
+  creadoEn       DateTime            @default(now())
+
+  variante    ProductVariant @relation(fields: [varianteId], references: [id], onDelete: Restrict)
+  comprobante Receipt?       @relation(fields: [comprobanteId], references: [id], onDelete: SetNull)
+  creadoPor   User?          @relation("StockCreadoPor", fields: [creadoPorId], references: [id], onDelete: SetNull)
+
+  @@index([varianteId, creadoEn])
+}
+
+model User {
+  id             String    @id @default(uuid())
+  usuario        String    @unique
+  claveHash      String
+  rol            UserRole  @default(ADMIN)
+  activo         Boolean   @default(true)
+  ultimoLoginAt  DateTime?
+  creadoEn       DateTime  @default(now())
+  actualizadoEn  DateTime  @updatedAt
+
+  movimientosCreados LedgerEntry[]   @relation("LedgerCreadoPor")
+  stockMovimientos   StockMovement[] @relation("StockCreadoPor")
+  auditoria          AuditLog[]
+}
+
+model AuditLog {
+  id        String      @id @default(uuid())
+  usuarioId String?
+  accion    AuditAction
+  entidad   String
+  entidadId String?
+  detalle   Json?
+  creadoEn  DateTime    @default(now())
+
+  usuario User? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([creadoEn])
+  @@index([entidad, entidadId])
+}
+
+model ImportRun {
+  id              String       @id @default(uuid())
+  archivo         String
+  sha256          String       @db.Char(64)
+  estado          ImportStatus @default(PENDIENTE)
+  filasLeidas     Int          @default(0)
+  filasImportadas Int          @default(0)
+  errores         Json?
+  iniciadoEn      DateTime     @default(now())
+  finalizadoEn    DateTime?
+
+  @@index([sha256])
+}
