@@ -79,8 +79,8 @@ Bootstrap: ~1.500–2.500 líneas de documentación y ~2.000 líneas de scaffold
 - [x] T-07 Cierre: revisión del orquestador, commits por unidad, Estado de `git status`. Evidencia: commits `2c24088`, `abbfc5d` y anteriores; push a `origin/main`; `git status` limpio.
 - [ ] T-08 Catálogo Framesi Glamour y oxidantes: seed con colores y volúmenes provistos por la usuaria. Ruta: pendiente. Evidencia: 86 tonos extraídos de `doc/FRAMCOLOR GLAMOUR  2026.pdf` (Naturals, Ambers, Natural Ashes, Ultra Lifts, Frozen, Matts, Golds, Pearls, Olives, Chocolates, Irish, Sands, Auburns, Copper Golds, Coral Blonde, Reds, Violets, Silver Violet, Cool Natural, Pure Colors). Pendiente: seed en Prisma y volúmenes de oxidante.
 - [ ] T-09 Reposición: listado de faltantes por variante (`stockDeseado - stockActual`), agrupado por marca/proveedor, con export CSV para armar el pedido. Ruta: pendiente (post-scaffold). Evidencia: pendiente.
-- [ ] T-10 Base de datos: conectar Supabase con Session pooler (IPv4), `prisma migrate deploy` y crear la cuenta ADMIN. Ruta: pendiente. Evidencia: bloqueado por connection string del pooler; el host directo resuelve solo IPv6 y da P1001.
-- [~] T-11 Despliegue Render: servicio `https://stockcolor.onrender.com` con `/api/health` 200 (`database: down`); falta configurar la base y CORS de producción. Ruta: dashboard. Evidencia: health remoto 200.
+- [x] T-10 Base de datos: conectar Supabase con Session pooler (IPv4), `prisma migrate deploy` y crear la cuenta ADMIN. Ruta: per-action worker. Evidencia: pooler `aws-1-us-west-2`; migración `20261212000000_init` aplicada; usuario `admin` (ADMIN) creado; health local `{"status":"ok","database":"ok"}`; login OK (token 289 chars).
+- [~] T-11 Despliegue Render: servicio `https://stockcolor.onrender.com` con `/api/health` 200; falta configurar `DATABASE_URL` (pooler) y `CORS_ORIGINS` en el dashboard para que la base quede `ok` en producción. Ruta: dashboard. Evidencia: health remoto 200 (`database: down`).
 
 ## Progress
 
@@ -94,7 +94,7 @@ Corrección 2026-12-12: una sola cuenta `ADMIN` (titular) en v1; `CONSULTA` solo
 
 Corrección 2026-12-12: toda clienta tiene cuenta corriente y planilla de compras en el sistema. La importación no replica la ausencia de pestaña: crea la clienta y registra el saldo de `Valores` como movimiento de apertura auditado, sin inventar compras.
 
-Cierre del bootstrap 2026-12-12: docs, backend, frontend y migración verificados y publicados en `origin/main`; Render `https://stockcolor.onrender.com` responde health 200. Queda pendiente conectar Supabase (Session pooler), correr `migrate deploy`, crear ADMIN y cargar el catálogo (T-08/T-10).
+Cierre del bootstrap 2026-12-12: docs, backend, frontend, base y admin verificados; Render `https://stockcolor.onrender.com` responde health 200. Pendiente: variables de producción en Render (pooler + CORS), catálogo y lógica de negocio (T-08/T-09).
 
 ## Verification evidence
 
@@ -102,7 +102,9 @@ Cierre del bootstrap 2026-12-12: docs, backend, frontend y migración verificado
 - Backend: `npm install` 292 paquetes; `nest build` exit 0; `oxlint src/` exit 0; `tsc --noEmit` exit 0; `prisma validate` exit 0 con env de prueba; `prisma generate` exit 0; `GET /api/health` local 200 `{"status":"degraded","database":"down"}`.
 - Frontend: `npm install` 434 paquetes; `next build` exit 0 (15 rutas estáticas); `eslint` exit 0; `frontend/out/*.html` presente.
 - Repo: `git status` limpio; 4 commits de bootstrap; `origin/main` = `2c24088`; Render `https://stockcolor.onrender.com/api/health` 200 `{"status":"degraded","database":"down"}`.
-- Pendiente de evidencia real: conexión Supabase, `migrate deploy`, alta de ADMIN y smoke productivo.
+- Pendiente de evidencia real: configurar Supabase y CORS en Render y smoke productivo.
+
+Conexión a base (2026-12-12): Session pooler `aws-1-us-west-2.pooler.supabase.com:5432`; `prisma migrate deploy` aplicó la migración inicial; `npm run admin:crear` creó `admin` (ADMIN); health local `{"status":"ok","database":"ok"}` y login exitoso.
 
 ## Open risks
 
