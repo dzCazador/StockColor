@@ -10,7 +10,8 @@
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main.js",
     "lint": "oxlint src/",
-    "admin:crear": "node --env-file=.env scripts/crear-admin.mjs"
+    "admin:crear": "node --env-file=.env scripts/crear-admin.mjs",
+    "catalogo:seed": "node --env-file=.env scripts/seed-catalogo.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
