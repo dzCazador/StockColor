@@ -81,7 +81,7 @@ Los códigos de error son los de `odd/09-api.md` (`DUPLICATE_CLIENT`, `MOVEMENT_
 - [x] T-01 Backend clientas: módulo, DTOs, service, controller, listado con agregados, CRUD y auditoría. Ruta: delegated direct.
 - [x] T-02 Backend movimientos: alta con regla de signo, anulación con contra-asiento, campo `anulacionDeId` y migración aplicada. Ruta: delegated direct + migración per-action. Evidencia: schema enum reduced, `anulacionDeId` + self-relation, migration `20261212130000_anulacion_movimientos` applied to Supabase, build/lint PASS, smoke 19/19 PASS (signos, saldos, 422 INVALID_AMOUNT, 400 VALIDATION_ERROR, 409 MOVEMENT_ALREADY_VOIDED, 422 INVALID_MOVEMENT_STATE, cleanup OK). Decision resolved: restructure = `COMPRA` (sin tipo propio).
 - [x] T-03 Frontend: `/clientas`, `/clientas/detalle`, `/movimientos/nuevo`, `services/api.ts` (`apiFetchEnvelope`), `services/clientas.ts`, `services/format.ts`. Ruta: delegated direct + corrección inline. Evidencia: build OK (16 rutas estáticas), lint OK, IDs de clientas y movimientos tratados como UUID `string` (el writer los había tipado como `number`; corregido).
-- [ ] T-04 Verificación: builds/lint/tsc, smoke local con Supabase, limpieza de datos de prueba, commits y push. Ruta: per-action + inline.
+- [x] T-04 Verificación: verificación independiente (PASS), builds/lint/tsc PASS, smoke local 21/21 PASS con limpieza, fixes de zona horaria y decimales, push a `main`. Ruta: per-action + inline.
 
 ## Progress
 
@@ -89,7 +89,8 @@ Creada el 2026-12-12.
 
 - T-01 completada y commiteada (`feat(clientas): add listing and CRUD with ledger balance`). Endpoints: `GET /api/clientas`, `POST /api/clientas`, `GET /api/clientas/:id`, `PATCH /api/clientas/:id`, con saldo agregado, `ultimoMovimientoAt`, `diasSinMovimiento`, auditoría CREAR/MODIFICAR y códigos de error de `09`.
 - T-02 completada (`feat(movimientos): add ledger movements with void by counter-entry`). Endpoint: `POST /api/clientas/:id/movimientos` con regla de signo, `anulacionDeId` único, contraasiento `AJUSTE`, y códigos de error de `09`.
-- T-03 completada. Servicios `apiFetchEnvelope`/`clientas.ts`/`format.ts` y las tres pantallas (listado con búsqueda/paginación/alta, detalle con cuenta corriente y anulación auditada, formulario de movimiento con validaciones condicionales). Build y lint del frontend PASS. Los IDs se manejan como UUID `string`, no `number`. T-04 next.
+- T-03 completada. Servicios `apiFetchEnvelope`/`clientas.ts`/`format.ts` y las tres pantallas (listado con búsqueda/paginación/alta, detalle con cuenta corriente y anulación auditada, formulario de movimiento con validaciones condicionales). Build y lint del frontend PASS. Los IDs se manejan como UUID `string`, no `number`.
+- T-04 completada. Verificación independiente sobre `a0b86df..HEAD`: PASS, sin defectos bloqueantes. Dos correcciones derivadas de hallazgos: (1) fecha "hoy" calculada en `America/Argentina/Buenos_Aires` en vez de UTC (`hoyOperacion()`), porque Render corre en UTC y después de las 21:00 la fecha saltaba al día siguiente; (2) validación de importe con máximo 2 decimales en la UI. Build/lint/tsc PASS, smoke 21/21 PASS contra Supabase con limpieza. Push a `main`.
 
 ## Verification evidence
 
@@ -97,7 +98,13 @@ Creada el 2026-12-12.
 - `npm run build` (backend): PASS
 - `npm run lint` (backend): PASS
 - Readback estructural del controller/service y spot check del build por el orquestador: PASS
-- RDD suspendido: `gentle-ai review assess` devuelve `unassessable` porque OpenCode no es runtime elegible para revisión inmutable (solo claude-code/codex). Riesgo tratado como alto; verificación independiente prevista en T-04.
+- `npm run build` (frontend): PASS — Next 16.3.5, 16 rutas estáticas, con `/clientas`, `/clientas/detalle`, `/movimientos/nuevo`.
+- `npm run lint` (frontend): PASS — `eslint` sin errores ni warnings.
+- `npx tsc --noEmit` (frontend): PASS.
+- Verificación independiente del diff `a0b86df..HEAD`: PASS. Confirmados: IDs UUID `string` de punta a punta (`esIdValido` valida `?id=`/`?clienteId=`), reglas de signo, saldo = SUM, contraasiento con `anulacionDeId` único, y códigos de error de `odd/09`.
+- Smoke T-04 contra Supabase (local, puerto 4100): 21/21 PASS (signos, saldos, UUIDs, `INVALID_AMOUNT`, `VALIDATION_ERROR`, `MOVEMENT_ALREADY_VOIDED`, `INVALID_MOVEMENT_STATE`, cleanup OK).
+- Fix de zona horaria: `hoyOperacion()` (`America/Argentina/Buenos_Aires`) reemplaza los cortes UTC en fecha por defecto, fecha del contraasiento y cálculo de `diasSinMovimiento`.
+- RDD: `gentle-ai review assess` devuelve `unassessable` en OpenCode (solo claude-code/codex son runtimes elegibles para revisión inmutable). Se trató como riesgo alto y se cubrió con verificación independiente (PASS). El switch RDD no se modificó.
 
 ## Open risks
 
@@ -105,7 +112,9 @@ Creada el 2026-12-12.
 - Enum `LedgerEntryType` reducido a `COMPRA`, `PAGO`, `AJUSTE`; migración aplicada y esquema consistente en todos los documentos. Caso GabyRocha 310.000 registrado como `COMPRA` con concepto "reestructuración".
 - La anulación requiere migración nueva sobre la base ya migrada; se escribe el SQL a mano y se aplica con `prisma migrate deploy` (el pooler no permite shadow database).
 - El saldo se devuelve como string decimal para no perder precisión.
+- Búsqueda por `q`: el nombre usa `nombreNormalizado` (sin acentos), pero el `alias` se busca con `contains` insensible sin plegado de acentos. Un alias con acentos puede no matchear una búsqueda sin acentos. Aceptado para v1; si molesta, agregar `aliasNormalizado`.
+- Zona horaria resuelta: fechas de negocio calculadas en `America/Argentina/Buenos_Aires`, no UTC.
 
 ## Next step
 
-T-01: backend de clientas.
+Feature `clientas-cuenta-corriente` completa y publicada. Siguiente: stock (productos/variantes, faltante y reposición).
