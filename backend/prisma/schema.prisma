@@ -16,7 +16,6 @@ enum LedgerEntryType {
   COMPRA
   PAGO
   AJUSTE
-  RESTRUCTURE
 }
 
 enum PaymentMethod {
@@ -109,10 +108,13 @@ model LedgerEntry {
   nota           String?
   creadoPorId    String?
   creadoEn       DateTime        @default(now())
+  anulacionDeId  String?         @unique
 
-  cliente     Client   @relation(fields: [clienteId], references: [id], onDelete: Restrict)
-  comprobante Receipt? @relation(fields: [comprobanteId], references: [id], onDelete: SetNull)
-  creadoPor   User?    @relation("LedgerCreadoPor", fields: [creadoPorId], references: [id], onDelete: SetNull)
+  cliente       Client       @relation(fields: [clienteId], references: [id], onDelete: Restrict)
+  comprobante   Receipt?     @relation(fields: [comprobanteId], references: [id], onDelete: SetNull)
+  creadoPor     User?        @relation("LedgerCreadoPor", fields: [creadoPorId], references: [id], onDelete: SetNull)
+  anulacionDe   LedgerEntry? @relation("LedgerAnulacion", fields: [anulacionDeId], references: [id], onDelete: Restrict)
+  contraasiento LedgerEntry? @relation("LedgerAnulacion")
 
   @@index([clienteId, fecha])
   @@index([tipo])
