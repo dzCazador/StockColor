@@ -20,11 +20,9 @@ import {
 } from "../services/session";
 
 type LoginResponse = {
-  accessToken: string;
-  usuario: {
-    usuario: string;
-    rol: UserRole;
-  };
+  token: string;
+  usuario: string;
+  rol: UserRole;
 };
 
 type MeResponse = {
@@ -111,9 +109,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
 
       const session: Session = {
-        token: data.accessToken,
-        usuario: data.usuario.usuario,
-        rol: data.usuario.rol,
+        token: data.token,
+        usuario: data.usuario,
+        rol: data.rol,
       };
       applySession(session);
     },
