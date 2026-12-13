@@ -79,7 +79,7 @@ Toda clienta nombrada en `Valores` se crea aunque no tenga hoja. `Roxy` (saldo 0
 
 | Condición sobre concepto / importe | `tipo` |
 |---|---|
-| Contiene `restruct` (case-insensitive) | `RESTRUCTURE` |
+| Contiene `restruct` (case-insensitive) | `COMPRA` | Se preserva el concepto original; la nota debe indicar "reestructuración" |
 | Contiene `ajuste` o `diferencia` (case-insensitive) | `AJUSTE` |
 | Importe negativo o concepto indica pago/transferencia/efectivo/mercado pago | `PAGO` |
 | Importe positivo y no matchea reglas anteriores | `COMPRA` |
@@ -188,7 +188,7 @@ Después de importar:
 2. Revisar clientas con estado `REVISAR` en comprobantes (prioridad: Paula, Sammy, GabyRocha).
 3. Revisar movimientos de apertura (`Saldo inicial sin detalle` / `Ajuste de diferencia de importación`) y confirmar con la titular.
 4. Confirmar si `Roxy` y `RoxanaG` son la misma persona (decisiones-abiertas #5).
-5. Revisar movimientos inferidos como `AJUSTE`/`RESTRUCTURE` por palabra clave.
+5. Revisar movimientos inferidos como `AJUSTE`/`COMPRA` por palabra clave.
 
 ## Errores y reanudación
 

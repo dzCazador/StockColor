@@ -55,7 +55,7 @@
 - [ ] Crear compra suma saldo.
 - [ ] Crear pago resta saldo.
 - [ ] Crear ajuste suma o resta según corresponda.
-- [ ] Crear restructure suma saldo.
+- [ ] Crear compra suma saldo.
 - [ ] Anular movimiento crea contraasiento y no borra el original.
 - [ ] No permite segunda anulación del mismo movimiento.
 
@@ -100,14 +100,14 @@ Ejecutar sobre datos de prueba o importados. Registrar resultado observado.
 | 4 | Ajuste -1.000 sobre 6.000 | Saldo 5.000 |
 | 5 | Ajuste +500 sobre 5.000 | Saldo 5.500 |
 | 6 | Anular compra 5.500 | Contraasiento -5.500, saldo 0, ambos visibles |
-| 7 | Restructure 310.000 | Saldo +310.000 |
+| 7 | Compra 310.000 (reestructuración) | Saldo +310.000 |
 | 8 | Clienta sin movimientos | Saldo 0, "Sin movimientos" |
 | 9 | Dos pagos parciales 3.000 y 2.000 sobre 10.000 | Saldo 5.000 |
 | 10 | Importe 10.005 | Se guarda/muestra 10.01 |
 | 11 | Búsqueda `roxana` | Encuentra RoxanaG (según datos cargados) |
 | 12 | Búsqueda `cintia` | Encuentra Cintia Saavedra |
 | 13 | Sammy importada | Saldo -1.100 |
-| 14 | GabyRocha importada | Saldo incluye Restructure 310.000 |
+| 14 | GabyRocha importada | Saldo incluye la compra de 310.000 |
 | 15 | Export CSV de saldos | Archivo descargado con columnas esperadas |
 | 16 | Clienta en Valores sin hoja (Romy) | Se crea clienta + movimiento de apertura `AJUSTE` por saldo informado; comprobantes vacíos |
 | 17 | Diferencia Valores vs ledger importado | Se crea `AJUSTE` de diferencia marcado para revisión |

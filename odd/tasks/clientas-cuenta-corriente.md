@@ -2,7 +2,7 @@
 
 ## Objective
 
-Implementar el núcleo de cuentas corrientes: alta y administración de clientas, registro de movimientos (compra, pago, ajuste, restructure), cálculo de saldo y anulación por contra-asiento, con listado y detalle en la UI.
+Implementar el núcleo de cuentas corrientes: alta y administración de clientas, registro de movimientos (compra, pago, ajuste), cálculo de saldo y anulación por contra-asiento, con listado y detalle en la UI.
 
 ## Problem
 
@@ -33,7 +33,7 @@ Es la razón de ser del sistema y el prerequisito de la importación: sin client
 
 - Rol único ADMIN.
 - Importes `Decimal(12,2)`; el request envía importe absoluto y el tipo define el signo; `AJUSTE` exige `direccion` (`SUMA|RESTA`).
-- `COMPRA` y `RESTRUCTURE` suman; `PAGO` resta; `AJUSTE` según dirección.
+- `COMPRA` suman; `PAGO` resta; `AJUSTE` según dirección.
 - Saldo = suma de importes de todos los movimientos; negativo = saldo a favor.
 - No se borran movimientos: la anulación crea un contra-asiento `AJUSTE` con importe opuesto y `anulacionDeId`; un movimiento no se anula dos veces.
 - Toda clienta expone `movimientos` (puede ser vacío) y su saldo.
@@ -47,7 +47,7 @@ Es la razón de ser del sistema y el prerequisito de la importación: sin client
 - Listado: `q` busca por `nombreNormalizado` y `alias` (insensitive); `conSaldo=true` filtra saldo != 0; `limit` 20 default/100 máximo; `offset` 0.
 - `POST /api/clientas` normaliza con `normalizarTexto`; duplicado => `409 DUPLICATE_CLIENT`.
 - `PATCH /api/clientas/:id` recalcula `nombreNormalizado` si cambia el nombre y valida duplicado.
-- `POST /api/clientas/:id/movimientos`: importe absoluto > 0; `COMPRA`/`RESTRUCTURE` suman, `PAGO` resta, `AJUSTE` usa `direccion` (`SUMA`/`RESTA`); `PAGO` exige `medioPago`; `AJUSTE` exige `nota`.
+- `POST /api/clientas/:id/movimientos`: importe absoluto > 0; `COMPRA` suman, `PAGO` resta, `AJUSTE` usa `direccion` (`SUMA`/`RESTA`); `PAGO` exige `medioPago`; `AJUSTE` exige `nota`.
 - Anulación: crea `AJUSTE` con `importe = -original.importe`, `anulacionDeId = original.id`, nota obligatoria; `AuditLog` con `accion = ELIMINAR`, `entidad = LedgerEntry`, `detalle = { accion: 'ANULACION', contraasientoId }`.
 - Regla de anulación: inmutable si el original ya tiene contraasiento (`409 MOVEMENT_ALREADY_VOIDED`) o si el original es en sí un contraasiento (`422 INVALID_MOVEMENT_STATE`).
 - Envelope manual por controller, igual que `auth.controller.ts` (`{ success: true, data }`, `meta` en listados).
@@ -79,7 +79,7 @@ Los códigos de error son los de `odd/09-api.md` (`DUPLICATE_CLIENT`, `MOVEMENT_
 ## Checklist
 
 - [x] T-01 Backend clientas: módulo, DTOs, service, controller, listado con agregados, CRUD y auditoría. Ruta: delegated direct.
-- [ ] T-02 Backend movimientos: alta con regla de signo, anulación con contra-asiento, campo `anulacionDeId` y migración aplicada. Ruta: delegated direct + migración per-action. **Bloqueada por decisión: `RESTRUCTURE` no es un tipo de movimiento.**
+- [x] T-02 Backend movimientos: alta con regla de signo, anulación con contra-asiento, campo `anulacionDeId` y migración aplicada. Ruta: delegated direct + migración per-action. Evidencia: schema enum reduced, `anulacionDeId` + self-relation, migration `20261212130000_anulacion_movimientos` applied to Supabase, build/lint PASS, smoke 19/19 PASS (signos, saldos, 422 INVALID_AMOUNT, 400 VALIDATION_ERROR, 409 MOVEMENT_ALREADY_VOIDED, 409 MOVEMENT_ALREADY_VOIDED, 422 INVALID_MOVEMENT_STATE, cleanup OK). Decision resolved: restructure = `COMPRA` (sin tipo propio).
 - [ ] T-03 Frontend: `/clientas`, `/clientas/detalle`, `/movimientos/nuevo`, servicios y formateo. Ruta: delegated direct.
 - [ ] T-04 Verificación: builds/lint/tsc, smoke local con Supabase, limpieza de datos de prueba, commits y push. Ruta: per-action + inline.
 
@@ -88,7 +88,7 @@ Los códigos de error son los de `odd/09-api.md` (`DUPLICATE_CLIENT`, `MOVEMENT_
 Creada el 2026-12-12.
 
 - T-01 completada y commiteada (`feat(clientas): add listing and CRUD with ledger balance`). Endpoints: `GET /api/clientas`, `POST /api/clientas`, `GET /api/clientas/:id`, `PATCH /api/clientas/:id`, con saldo agregado, `ultimoMovimientoAt`, `diasSinMovimiento`, auditoría CREAR/MODIFICAR y códigos de error de `09`.
-- T-02 bloqueada: el usuario corrigió que `RESTRUCTURE` no es un tipo de movimiento. Falta decidir cómo se registra el caso GabyRocha de 310.000 (¿COMPRA o AJUSTE positivo?) antes de tocar el enum y la migración.
+- T-02 completada (`feat(movimientos): add ledger movements with void by counter-entry`). Endpoint: `POST /api/clientas/:id/movimientos` con regla de signo, `anulacionDeId` único, contraasiento `AJUSTE`, y códigos de error de `09`. T-03 next.
 
 ## Verification evidence
 
@@ -101,7 +101,7 @@ Creada el 2026-12-12.
 ## Open risks
 
 - La agregación de saldo con `groupBy` y paginación puede necesitar ajuste si el volumen crece; v1 con decenas de clientas.
-- **Pendiente de decisión**: quitar `RESTRUCTURE` del enum `LedgerEntryType` (schema + migración) y de todos los documentos (`01`, `02`, `04`, `05`, `07`, `09`, `10`, `13`). Definir el reemplazo para el caso GabyRocha 310.000.
+- Enum `LedgerEntryType` reducido a `COMPRA`, `PAGO`, `AJUSTE`; migración aplicada y esquema consistente en todos los documentos. Caso GabyRocha 310.000 registrado como `COMPRA` con concepto "reestructuración".
 - La anulación requiere migración nueva sobre la base ya migrada; se escribe el SQL a mano y se aplica con `prisma migrate deploy` (el pooler no permite shadow database).
 - El saldo se devuelve como string decimal para no perder precisión.
 

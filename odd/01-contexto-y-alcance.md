@@ -9,7 +9,7 @@ Las cuentas corrientes de las clientas de la peluquería se llevan en `doc/Peluq
 Una aplicación web simple para consultar y registrar la cuenta corriente de cada clienta:
 
 1. **Consultar**: ver el saldo actual de cada clienta, los días desde el último movimiento y el detalle de movimientos.
-2. **Registrar**: cargar compras, pagos, ajustes y reestructuraciones con fecha, concepto, importe y medio de pago.
+2. **Registrar**: cargar compras, pagos y ajustes con fecha, concepto, importe y medio de pago.
 3. **Auditar**: saber quién cargó cada movimiento y poder anular con contraasiento (sin borrado físico).
 
 ## Usuarias
@@ -31,7 +31,7 @@ Una aplicación web simple para consultar y registrar la cuenta corriente de cad
 
 - Login con la cuenta `ADMIN` de la titular.
 - ABM de clientas (alta, edición de datos de contacto, baja lógica con `activo`).
-- Registro de movimientos de cuenta corriente: compra, pago, ajuste y reestructuración.
+- Registro de movimientos de cuenta corriente: compra, pago y ajuste.
 - Anulación de un movimiento mediante contraasiento y nota, con registro de auditoría.
 - Listado de clientas con saldo calculado, fecha y días sin movimiento, y búsqueda por nombre.
 - Detalle de cuenta corriente por clienta con movimientos y saldo total.
@@ -59,11 +59,11 @@ Una aplicación web simple para consultar y registrar la cuenta corriente de cad
 |---|---|
 | Clienta | Persona con cuenta corriente. Se identifica por nombre normalizado |
 | Cuenta corriente | Historial de movimientos de una clienta; el saldo es la suma de sus importes |
-| Movimiento / LedgerEntry | Registro contable de la cuenta: compra, pago, ajuste o reestructuración |
+| Movimiento / LedgerEntry | Registro contable de la cuenta: compra, pago, ajuste |
 | Compra | Movimiento con importe positivo: aumenta la deuda de la clienta |
 | Pago | Movimiento con importe negativo: disminuye la deuda |
 | Ajuste | Corrección manual con importe positivo o negativo; requiere nota |
-| Restructure | Reestructuración de deuda (importe positivo) acordada con la clienta |
+| — | — |
 | Saldo | `SUM(importe)` de los movimientos no anulados de la clienta. Positivo = debe; negativo = saldo a favor |
 | Saldo a favor | Saldo negativo: la clienta pagó de más o tiene crédito |
 | Contraasiento | Movimiento inverso que anula otro movimiento; ambos quedan en el historial |

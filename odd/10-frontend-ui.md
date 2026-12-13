@@ -101,7 +101,7 @@ Ruta: `/movimientos/nuevo?clienteId=<uuid>`
 
 Campos:
 - Fecha (default hoy).
-- Tipo (`COMPRA`, `PAGO`, `AJUSTE`, `RESTRUCTURE`).
+- Tipo (`COMPRA`, `PAGO`, `AJUSTE`).
 - Concepto.
 - Importe (valor absoluto).
 - Dirección del ajuste (solo `AJUSTE`: suma/resta).

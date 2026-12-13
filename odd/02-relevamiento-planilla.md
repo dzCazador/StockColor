@@ -51,7 +51,7 @@ Cartera relevada al 2026-10-15. Total: **ARS 1.841.353** en 10 clientas con sald
 
 | Clienta | Saldo ARS | Participación | Días sin movimiento | Observación |
 |---|---:|---:|---:|---|
-| GabyRocha | 482.300 | 26% | — | Incluye 310.000 de Restructure (3L Framesi), solo en ledger |
+| GabyRocha | 482.300 | 26% | — | Incluye 310.000 de reestructuración importada como COMPRA (3L Framesi), solo en ledger |
 | Paula | 394.200 | 21% | — | Mayor desvío ledger vs. comprobantes |
 | Marian | 229.000 | 12% | — | |
 | Maru | 161.200 | 9% | — | |
@@ -78,7 +78,7 @@ Concentración: top 3 = 60% (GabyRocha, Paula, Marian), top 5 = 77%.
 | 2 | Comprobantes no cuadran contra el ledger en 10 de 16 hojas; desvío total ARS 827.105 | Los comprobantes no sirven como auditoría contable automática | Se importan como `Receipt` con estado `REVISAR` cuando no concilian; no alteran saldo (`07`) |
 | 3 | Paula: ledger 2.544.200 vs. comprobantes 1.237.100 (mayor desvío) | Diferencia histórica grande | Importar ambos; marcar comprobantes `REVISAR`; conciliación manual posterior |
 | 4 | Sammy: 2.003.900 en comprobantes vs. 728.700 en ledger, con bloques "Sammy 28/9" duplicados | Comprobantes inflados por duplicación | No deduplicar automáticamente; importar y marcar `REVISAR` |
-| 5 | GabyRocha: saldo 482.300 incluye 310.000 "Restructure (3L Framesi)" que existe solo en el ledger, no en comprobantes | La reestructuración no tiene comprobante | Se importa como movimiento `RESTRUCTURE` en el ledger |
+| 5 | GabyRocha: saldo 482.300 incluye 310.000 "reestructuración (3L Framesi)" que existe solo en el ledger, no en comprobantes | La reestructuración no tiene comprobante | Se importa como movimiento `COMPRA` con concepto "3L Framesi" en el ledger |
 | 6 | Cintia Saavedra: ajuste "Diferencia Compra" -121.670; solo balancea si se incluye | Omisión del ajuste cambiaría el saldo | Se importa como movimiento `AJUSTE` con nota descriptiva |
 | 7 | Robert y Caro Garces: un salto cada una en el saldo corrido | Posible movimiento faltante o error histórico de suma | Importar el valor del ledger; dejar nota en reporte de importación para revisión |
 | 8 | Romy Fuentealba: ARS 75.200 en `Valores` sin hoja de detalle | Deuda no auditable por falta de movimientos | Se crea la clienta igual. Se importa un movimiento de apertura `AJUSTE` por el saldo informado, con concepto "Saldo inicial sin detalle", `origen = IMPORTACION` y nota de revisión. No se inventan compras (ver decisiones-abiertas #6, `05`, `07`) |

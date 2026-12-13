@@ -7,20 +7,18 @@ El ledger (`LedgerEntry`) es la fuente de verdad. El importe se guarda con signo
 | Tipo | Signo del importe | Efecto en saldo | Ejemplo |
 |---|---:|---|---|
 | `COMPRA` | Positivo (+) | Aumenta la deuda | Compra por ARS 25.000 => `+25000.00` |
-| `RESTRUCTURE` | Positivo (+) | Aumenta la deuda | Reestructuración por ARS 310.000 => `+310000.00` |
 | `AJUSTE` | Positivo (+) o negativo (-) | Corrige en cualquier sentido | Diferencia a favor del local => `+`; diferencia a favor de la clienta => `-` |
 | `PAGO` | Negativo (-) | Disminuye la deuda | Pago por ARS 50.000 => `-50000.00` |
 
-Regla de entrada: la UI ofrece el monto en valor absoluto y el tipo define el signo, salvo `AJUSTE`, donde la usuaria elige explícitamente si suma o resta.
+Regla de entrada: la UI ofrece el monto en valor absoluto y el tipo define el signo, salvo `AJUSTE`, donde la usuaria elige explícitamente si suma o resta. Los tipos `COMPRA` y `AJUSTE` pueden llevar concepto/nota para describir la operación (ej. reestructuración).
 
 ## Tipos de movimiento
 
 | Tipo | Cuándo usar | Medio de pago | Nota |
 |---|---|---|---|
-| `COMPRA` | La clienta se lleva productos/servicios y queda debiendo | No aplica (nulo) | Concepto describe la compra |
+| `COMPRA` | La clienta se lleva productos/servicios y queda debiendo. También se usa para reestructuración de deuda con concepto/nota. | No aplica (nulo) | Concepto describe la compra (ej. "3L Framesi") |
 | `PAGO` | La clienta paga total o parcialmente | Obligatorio en UI (`EFECTIVO`, `TRANSFERENCIA`, `MERCADO_PAGO`, `TARJETA`, `OTRO`) | Puede ser parcial |
 | `AJUSTE` | Corrección por diferencia, error de carga histórico, regularización o saldo de apertura sin detalle | Opcional | Nota obligatoria en UI |
-| `RESTRUCTURE` | Se acuerda reestructurar deuda (ej. productos/canales acordados como nuevo cargo) | No aplica | Nota recomendada con detalle del acuerdo |
 
 ## Cálculo de saldo
 
@@ -73,7 +71,7 @@ Ejemplo: anular una compra de `+25000.00` genera un ajuste de `-25000.00`.
 
 Si el movimiento original ya fue anulado, la UI bloquea una segunda anulación.
 
-## Ajustes y Restructure
+## Ajustes y reestructuración de deuda
 
 ### Ajuste
 
@@ -83,13 +81,14 @@ Usar cuando hay error de carga, diferencia detectada, regularización confirmada
 - Requiere nota.
 - No reemplaza al movimiento original: lo corrige.
 
-### Restructure
+### Reestructuración de deuda
 
-Usar cuando la deuda se reacomoda por acuerdo (caso real: GabyRocha, 3L Framesi por ARS 310.000).
+Una reestructuración de deuda no es un tipo de movimiento propio: se registra como `COMPRA` con un concepto/nota que describe el acuerdo (caso real: GabyRocha, 3L Framesi, ARS 310.000).
 
-- Se carga como movimiento positivo.
+- Se carga como movimiento `COMPRA` (importe positivo).
+- Se debe incluir un concepto/nota con los detalles del acuerdo de reestructuración.
 - No implica comprobante importado necesariamente.
-- La nota debe indicar el acuerdo o referencia.
+- El saldo aumenta con la compra, tal como cualquier otro movimiento `COMPRA`.
 
 ## Saldo de apertura sin detalle
 
@@ -131,7 +130,7 @@ Ejemplo:
 |---|---|---|
 | Cintia Saavedra | Ajuste "Diferencia Compra" -121.670 necesario para cuadrar | `LedgerEntry` tipo `AJUSTE`, importe `-121670.00`, nota con referencia al ajuste histórico |
 | Sammy | Saldo final -1.100 | `SUM(importe) = -1100.00`; se muestra como saldo a favor |
-| GabyRocha | 310.000 de Restructure (3L Framesi) solo en ledger | `LedgerEntry` tipo `RESTRUCTURE`, importe `+310000.00`, nota "3L Framesi" |
+| GabyRocha | 310.000 de reestructuración (3L Framesi) solo en ledger | `LedgerEntry` tipo `COMPRA`, importe `+310000.00`, concepto "3L Framesi" |
 | Romy Fuentealba | 75.200 en Valores sin hoja de detalle | Se crea la clienta y un `LedgerEntry` `AJUSTE` `+75200.00`, concepto "Saldo inicial sin detalle", origen `IMPORTACION`, nota con referencia a Valores y marcado para revisión; sin comprobantes inventados |
 
 ## Casos de prueba
@@ -144,7 +143,7 @@ Checklist mínimo de lógica contable (detallado en `13-verificacion-y-criterios
 4. Ajuste negativo de 1.000 sobre saldo 6.000 => saldo 5.000.
 5. Ajuste positivo de 500 sobre saldo 5.000 => saldo 5.500.
 6. Anulación de compra de 5.500 => contraasiento -5.500, saldo 0, ambos visibles.
-7. Restructure de 310.000 => saldo aumenta en 310.000.
+7. Compra 310.000 (reestructuración) => saldo aumenta en 310.000.
 8. Clienta sin movimientos => saldo 0 y estado "Sin movimientos".
 9. Dos pagos parciales (3.000 y 2.000) sobre compra de 10.000 => saldo 5.000.
 10. Importe con decimales (10.005) => se guarda como 10.01 (half-up).

@@ -39,6 +39,7 @@ Propósito: representa a la clienta dueña de la cuenta corriente. Siempre tiene
 | `importe` | Decimal(12,2) | Obligatorio. Signo según tipo (`05`) |
 | `medioPago` | enum `PaymentMethod` | Opcional. Relevante en pagos; nulo en compras/ajustes según corresponda |
 | `comprobanteId` | FK `Receipt`, opcional | Único cuando se informa. Vincula un movimiento con un comprobante |
+| `anulacionDeId` | String, opcional, único, FK a `LedgerEntry.id` | Puntero al movimiento original que esta anulación contraria (relación de auto-referencia) |
 | `nota` | texto | Opcional, hasta 1000 caracteres |
 | `origen` | enum `OrigenMovimiento` | Obligatorio. Default `MANUAL` |
 | `creadoPorId` | FK `User` | Obligatorio |
@@ -191,7 +192,7 @@ Propósito: registrar cada ejecución de importación para idempotencia y diagn�
 
 | Enum | Valores | Uso |
 |---|---|---|
-| `LedgerEntryType` | `COMPRA`, `PAGO`, `AJUSTE`, `RESTRUCTURE` | Tipo contable del movimiento |
+| `LedgerEntryType` | `COMPRA`, `PAGO`, `AJUSTE` | Tipo contable del movimiento |
 | `PaymentMethod` | `EFECTIVO`, `TRANSFERENCIA`, `MERCADO_PAGO`, `TARJETA`, `OTRO` | Medio de pago (principalmente en pagos) |
 | `OrigenMovimiento` | `MANUAL`, `IMPORTACION` | Origen del movimiento |
 | `ReceiptStatus` | `IMPORTADO`, `CONCILIADO`, `REVISAR` | Estado de revisión del comprobante |
@@ -216,6 +217,8 @@ Propósito: registrar cada ejecución de importación para idempotencia y diagn�
 - `User` 1:N `StockMovement` (`creadoPorId`).
 - `User` 1:N `AuditLog` (opcional).
 - `ImportRun` no se relaciona por FK con filas importadas en v1; el vínculo se registra en `detalle`/reporte.
+- `LedgerEntry` 1:1 `LedgerEntry` (`anulacionDeId`, único) — el contraasiento apunta a su movimiento original, bajo la relación `LedgerAnulacion`.
+- `LedgerEntry` 1:0..1 `LedgerEntry` (`contraasiento`) — un original puede tener como máximo un contraasiento, porque `anulacionDeId` es único.
 
 ## Índices
 
@@ -260,7 +263,7 @@ Propósito: registrar cada ejecución de importación para idempotencia y diagn�
 ## Borrado y estados
 
 - **Clienta**: baja lógica con `activo = false`. No se borra si tiene movimientos o comprobantes asociados.
-- **LedgerEntry**: no se elimina. Se anula con contraasiento y auditoría.
+- **LedgerEntry**: no se elimina. Se anula con contraasiento y auditoría. La anulación crea un contra-asiento tipo `AJUSTE` (o `COMPRA` con concepto) que apunta al original mediante `anulacionDeId`; no hay borrado físico.
 - **Receipt / ReceiptItem**: en v1 no se eliminan físicamente desde UI normal; las correcciones se hacen por edición limitada o nueva importación revisada. Los registros importados quedan trazados.
 - **Product / ProductVariant**: baja lógica con `activo = false`; no se borran si tienen movimientos.
 - **StockMovement**: inmutable.

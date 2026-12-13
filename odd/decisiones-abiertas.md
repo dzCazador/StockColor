@@ -11,7 +11,7 @@ Cada punto tiene un **default** que la spec ya usa. Si no se indica lo contrario
 | 5 | Merge de clientas duplicadas (`Roxy` / `Roxana Gutierrez`) | No fusionar automáticamente; cargar según hoja y revisar manualmente | Merge manual con UI; merge en script con tabla de aliases | Importación |
 | 6 | Clienta en Valores sin hoja (ej. Romy Fuentealba) | **Resuelta por usuario**: toda clienta tiene ledger y hoja de compras (aunque vacíos). Si no hay hoja, se crea la clienta y un `LedgerEntry` de apertura `AJUSTE` por el saldo informado (`origen=IMPORTACION`, concepto "Saldo inicial sin detalle", nota de revisión). Si el ledger importado difiere de Valores, se crea `AJUSTE` de diferencia. Nunca se inventan compras | Ignorar la clienta; crear saldo ficticio sin movimiento | Importación |
 | 7 | Ajustes negativos históricos (ej. Cintia -121.670) | Importar como `AJUSTE` con signo negativo y nota | Convertir a pago; ignorar ajuste | Importación |
-| 8 | Reestructuraciones (ej. GabyRocha 310.000) | Importar como `RESTRUCTURE` positivo con nota | Importar como `COMPRA` genérica | Importación |
+| 8 | Reestructuraciones (ej. GabyRocha 310.000) | Reestructuración = `COMPRA` con concepto/nota, sin tipo propio | Importar como `COMPRA` con concepto "reestructuración" | Importación |
 | 9 | Storage de fotos de comprobantes | Sin storage en v1 | Supabase Storage bucket privado; Google Drive | Fase posterior |
 | 10 | Formato de exportación | CSV | PDF; Excel XLSX | T-10 |
 | 11 | Recordatorios de deuda por WhatsApp | Fuera de v1 | Plantilla de texto copiable; integración API WhatsApp | Fase posterior |
@@ -56,7 +56,7 @@ Cada punto tiene un **default** que la spec ya usa. Si no se indica lo contrario
 |---|---|---|
 | Duplicados de clientas en importación | Saldos partidos en dos registros | `nombreNormalizado` único + revisión manual de aliases (#5) |
 | Desvíos históricos comprobante/ledger | Confusión operativa | Estado `REVISAR`, saldo solo por ledger (#3, #4) |
-| Ajuste/restructure mal clasificado en importación | Tipo contable incorrecto | Inferencia conservadora + reporte + revisión manual (#7, #8) |
+| Ajuste/compra mal clasificado en importación | Tipo contable incorrecto | Inferencia conservadora + reporte + revisión manual (#7, #8) |
 | Pérdida de datos por falta de backup | Pérdida operativa | Backup manual y prueba de restauración (#14) |
 | Cold start de Render Free | Demora en primer acceso | Aceptado para v1; evaluar upgrade si molesta |
 | Pausa de Supabase Free | App sin base temporalmente | Reactivación manual; uso periódico |

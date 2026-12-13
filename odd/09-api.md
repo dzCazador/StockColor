@@ -112,8 +112,8 @@ Request:
 ```
 
 Reglas:
-- `tipo` en `COMPRA|PAGO|AJUSTE|RESTRUCTURE`.
-- `importe` se recibe como valor absoluto para `COMPRA`, `PAGO`, `RESTRUCTURE`; el servidor aplica signo. Para `AJUSTE` se recibe `importe` absoluto y `direccion` (`SUMA`/`RESTA`) o signo explícito (definir en implementación, default recomendado: `direccion`).
+- `tipo` en `COMPRA|PAGO|AJUSTE`.
+- `importe` se recibe como valor absoluto para `COMPRA` y `PAGO`; el servidor aplica signo. Para `AJUSTE` se recibe `importe` absoluto y `direccion` (`SUMA`/`RESTA`) o signo explícito (definir en implementación, default recomendado: `direccion`).
 - `medioPago` obligatorio cuando `tipo = PAGO`.
 - `nota` obligatoria cuando `tipo = AJUSTE`.
 
