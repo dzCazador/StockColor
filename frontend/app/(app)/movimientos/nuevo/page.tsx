@@ -117,11 +117,14 @@ function NuevoMovimientoContent() {
       errors.concepto = "El concepto es obligatorio.";
     }
 
-    const importeNumero = Number(importe);
-    if (!importe.trim()) {
+    const importeTexto = importe.trim();
+    const importeNumero = Number(importeTexto);
+    if (!importeTexto) {
       errors.importe = "El importe es obligatorio.";
     } else if (!Number.isFinite(importeNumero) || importeNumero <= 0) {
       errors.importe = "El importe debe ser un número mayor a 0.";
+    } else if (!/^\d+(\.\d{1,2})?$/.test(importeTexto)) {
+      errors.importe = "El importe admite como máximo 2 decimales.";
     }
 
     if (tipo === "PAGO") {
