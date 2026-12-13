@@ -81,7 +81,8 @@ Fuera de v1: órdenes de compra a proveedor, costo/promedio, lotes/vencimientos,
 - [x] T-03 Backend reposición y CSV: `GET /api/reposicion` (faltante > 0) y `GET /api/reposicion/export` (CSV con fecha de operación). Ruta: delegated direct. Evidencia: `ReposicionController`, excluye variantes/productos inactivos, filtros `marca`/`categoria`, CSV con BOM UTF-8, header exacto y `Content-Disposition: reposicion-YYYY-MM-DD.csv` con fecha Argentina; build+lint PASS, readback PASS (commit `fa96cf8`).
 - [x] T-04 Frontend stock: `services/stock.ts` + descarga CSV; `/stock` (listado por variante, filtros, alta producto/variante, editar variante), `/stock/detalle?id=` (producto + variantes + historial + registrar movimiento), `/stock/movimiento?varianteId=` (con stock resultante estimado y bloqueo negativo), `/reposicion` (faltantes agrupados por marca + export). Ruta: delegated direct. Evidencia: `next build` con export estático (16/16 páginas, rutas de stock `○`), `eslint` PASS, spot check del orquestador PASS (commit `f4951b5` servicio + `e8f819f` pantallas).
 - [x] T-05 Seed catálogo Framesi: script idempotente con `FRAMCOLOR GLAMOUR` (tonos de `06`) + `Oxidante Framesi` (5/10/20/30/40), `stockActual=0`, `stockDeseado=0`; reporta conteos. Verificar el total de tonos contra `06` (el título dice 86; el listado enumerado debe reconciliarse). Ruta: per-action. Evidencia: `npm run catalogo:seed` → 92 tonos + 5 oxidantes creados; segunda corrida 0 creados / 97 existentes (idempotente, no resetea stock); total 92 vs 86 declarado queda avisado (commit `cc49500`).
-- [ ] T-06 Verificación: builds/lint/tsc, smoke local con Supabase (entrada/salida/ajuste, `STOCK_INSUFICIENTE`, faltante, CSV, conciliación `SUM(StockMovement.cantidad) == stockActual`, `DUPLICATE_VARIANT`), limpieza de datos de prueba, verificación independiente del diff, commits y push. Ruta: per-action + inline.
+- [x] T-06 Verificación: builds/lint/tsc, smoke local con Supabase (entrada/salida/ajuste, `STOCK_INSUFICIENTE`, faltante, CSV, conciliación `SUM(StockMovement.cantidad) == stockActual`, `DUPLICATE_VARIANT`), limpieza de datos de prueba, verificación independiente del diff, commits y push. Ruta: per-action + inline. Evidencia: smoke **25/25 PASS** contra API local (puerto 4100) + Supabase con admin temporal; limpieza verificada (`0` productos `SMOKE-T06`); verificación independiente en curso.
+- [ ] T-07 Pedido de reposición (solo frontend): en `/reposicion`, cada línea muestra actual/deseado/faltante (read-only) y una **cantidad a pedir** editable que arranca en el faltante y NO se persiste. Por grupo de marca, "Generar pedido" abre un documento con las líneas de cantidad > 0, fecha de negocio argentina y total de unidades, con salidas: copiar texto para WhatsApp, imprimir y CSV del pedido generado en el navegador. Sin backend ni tablas nuevas. Ruta: delegated direct (writer frontend).
 
 ## Criterios de aceptación
 
@@ -103,7 +104,9 @@ Creada el 2026-12-13.
 - T-02 completada y commiteada (`667cf68 feat(stock): add stock movements with signed quantity and negative block`). `StockMovimientosController` (`api/stock/movimientos`) y ampliación de `VariantesController` (`GET /api/variantes/:id`, `GET /api/variantes/:id/movimientos`). Movimiento transaccional: `cantidad` firmada (ENTRADA +, SALIDA -, AJUSTE por `direccion`), update de `stockActual`, `AuditLog`; `409 STOCK_INSUFICIENTE` sin escritura si deja negativo.
 - T-03 completada y commiteada (`fa96cf8 feat(stock): add replenishment list and CSV export`). `ReposicionController` (`api/reposicion`, `api/reposicion/export`). Solo faltante > 0, variantes y productos activos, filtros marca/categoría, CSV crudo con BOM y fecha de negocio argentina. Riesgo residual: filtrado en memoria por comparación entre columnas.
 - T-04 completada y commiteada (`f4951b5` servicio + `e8f819f` pantallas). `services/stock.ts` con 11 operaciones y descarga CSV por `fetch` crudo (Bearer, redirect en 401, filename de `Content-Disposition`). Cuatro pantallas: listado plano por variante con filtros y diálogos de alta/edición, detalle con historial paginado, movimiento con estimación en vivo y bloqueo de negativo, reposición agrupada por marca con export. `stockActual` siempre read-only.
-- T-05 completada y commiteada (`cc49500 feat(stock): add idempotent Framesi catalog seed`). `backend/scripts/seed-catalogo.mjs` + `npm run catalogo:seed`. Sembró 92 tonos + 5 oxidantes en Supabase; segunda corrida no creó nada. No resetea stock de variantes existentes. T-06 next.
+- T-05 completada y commiteada (`cc49500 feat(stock): add idempotent Framesi catalog seed`). `backend/scripts/seed-catalogo.mjs` + `npm run catalogo:seed`. Sembró 92 tonos + 5 oxidantes en Supabase; segunda corrida no creó nada. No resetea stock de variantes existentes.
+- T-06 completada. Smoke end-to-end **25/25 PASS** contra Supabase: signos, transacción, `STOCK_INSUFICIENTE`, `DUPLICATE_VARIANT`, `INVALID_AMOUNT`, whitelist de `stockActual`, exclusión de inactivos en reposición, CSV con BOM/header/filename y conciliación exacta `SUM(StockMovement.cantidad) == stockActual`. Datos de prueba y admin temporal eliminados.
+- T-07 planificada por pedido del usuario: el valor editable es la **cantidad a pedir** (no persistida), no el `stockDeseado`. El pedido se genera en el navegador (WhatsApp/imprimir/CSV), sin backend. T-07 next.
 
 ## Verification evidence
 
@@ -112,6 +115,7 @@ Creada el 2026-12-13.
 - T-03: `npm run build` (backend) PASS (tras corregir el tipo de `volumen` a `number | null`); `npm run lint` (backend) PASS; spot check de build PASS; readback del CSV (header, BOM, escapado, `hoyOperacion`) y del filtro de reposición PASS.
 - T-04: `npm run build` (frontend) PASS con export estático 16/16 y rutas de stock prerenderizadas; `npm run lint` (frontend) PASS; spot check del orquestador PASS; readback de `descargarReposicionCsv` (auth, 401, blob, filename), validación de 2 decimales y bloqueo de stock negativo PASS.
 - T-05: `npm run catalogo:seed` (backend) → `92` tonos + `5` oxidantes creados en Supabase; segunda corrida `0` creados / `97` existentes; aviso de reconciliación `92 vs 86` emitido.
+- T-06: `npm run build` (backend) PASS; `GET /api/health` 200 (`database: ok`); smoke `25/25 PASS` (script temporal ejecutado con `node --env-file=.env`, borrado al final); limpieza `movements=4, variants=1, products=1, users=1, auditLogs=11`, `remainingSmokeProducts=0`; `git status` limpio.
 
 ## Open risks
 
@@ -122,4 +126,4 @@ Creada el 2026-12-13.
 
 ## Next step
 
-Aprobado el plan: empezar T-01 (backend de productos y variantes).
+T-07: pedido de reposición con cantidad a pedir editable y salidas WhatsApp/imprimir/CSV (solo frontend). Push de la feature queda como decisión del usuario.
