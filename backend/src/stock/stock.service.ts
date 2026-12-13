@@ -15,6 +15,8 @@ import { ActualizarVarianteDto } from './dto/actualizar-variante.dto.js';
 import { CrearMovimientoStockDto } from './dto/crear-movimiento-stock.dto.js';
 import { ListarMovimientosStockDto } from './dto/listar-movimientos-stock.dto.js';
 import { ListarMovimientosVarianteDto } from './dto/listar-movimientos-variante.dto.js';
+import { ListarReposicionDto } from './dto/listar-reposicion.dto.js';
+import { ExportarReposicionDto } from './dto/exportar-reposicion.dto.js';
 
 type ProductoConVariantes = Prisma.ProductGetPayload<{
   include: { variantes: true };
@@ -38,6 +40,24 @@ type MovimientoConVariante = Prisma.StockMovementGetPayload<{
     };
   };
 }>;
+
+type VarianteParaReposicion = Prisma.ProductVariantGetPayload<{
+  include: { producto: { select: { id: true; nombre: true; marca: true; categoria: true; activo: true } } };
+}>;
+
+type ItemReposicion = {
+  varianteId: string;
+  productoId: string;
+  producto: string;
+  marca: string | null;
+  categoria: string;
+  color: string | null;
+  volumen: number | null;
+  sku: string | null;
+  stockActual: string;
+  stockDeseado: string;
+  faltante: string;
+};
 
 function esErrorDeDuplicado(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
@@ -527,6 +547,122 @@ export class StockService {
       data: movimientos.map((movimiento) => this.mapearMovimientoConVariante(movimiento)),
       meta: { total, limit: dto.limit, offset: dto.offset },
     };
+  }
+
+  async listarReposicion(dto: ListarReposicionDto) {
+    const items = await this.obtenerItemsReposicion(dto);
+    const total = items.length;
+    const data = items.slice(dto.offset, dto.offset + dto.limit);
+    return { data, meta: { total, limit: dto.limit, offset: dto.offset } };
+  }
+
+  async exportarReposicionCsv(dto: ExportarReposicionDto): Promise<string> {
+    const items = await this.obtenerItemsReposicion(dto);
+    const header = 'marca,categoria,producto,variante,stock_actual,stock_deseado,faltante';
+    const rows = items.map((item) => this.formatearFilaReposicionCsv(item));
+    // BOM UTF-8 para que Excel abra correctamente acentos en archivos CSV.
+    return '\uFEFF' + [header, ...rows].join('\n');
+  }
+
+  private async obtenerItemsReposicion(dto: {
+    marca?: string;
+    categoria?: ListarReposicionDto['categoria'];
+  }): Promise<ItemReposicion[]> {
+    const whereProducto: Prisma.ProductWhereInput = { activo: true };
+    if (dto.categoria !== undefined) {
+      whereProducto.categoria = dto.categoria;
+    }
+    if (dto.marca && dto.marca.trim().length > 0) {
+      whereProducto.marca = { contains: dto.marca.trim(), mode: 'insensitive' };
+    }
+
+    // El faltante compara dos columnas (stockDeseado vs stockActual), condición no soportada
+    // por el where de Prisma. Se cargan variantes candidatas (producto/variante activos, con
+    // filtros de marca/categoría) y se filtra/pagina en memoria, mismo criterio que soloFaltante.
+    const variantes = await this.prisma.productVariant.findMany({
+      where: {
+        activo: true,
+        producto: whereProducto,
+      },
+      include: {
+        producto: { select: { id: true, nombre: true, marca: true, categoria: true, activo: true } },
+      },
+    });
+
+    return variantes
+      .filter((variante) => this.tieneFaltante(variante))
+      .sort((a, b) => this.compararReposicion(a, b))
+      .map((variante) => this.mapearItemReposicion(variante));
+  }
+
+  private compararReposicion(a: VarianteParaReposicion, b: VarianteParaReposicion): number {
+    return (
+      this.compararTextoOpcional(a.producto.marca, b.producto.marca) ||
+      a.producto.nombre.localeCompare(b.producto.nombre, 'es', { sensitivity: 'base' }) ||
+      this.compararTextoOpcional(a.color, b.color) ||
+      this.compararNumeroOpcional(a.volumen, b.volumen)
+    );
+  }
+
+  private compararTextoOpcional(a: string | null, b: string | null): number {
+    // nulls al final para color/volumen (y también para marca, orden estable y predecible).
+    if (a === null && b === null) return 0;
+    if (a === null) return 1;
+    if (b === null) return -1;
+    return a.localeCompare(b, 'es', { sensitivity: 'base' });
+  }
+
+  private compararNumeroOpcional(a: number | null, b: number | null): number {
+    // nulls al final, consistente con color/volumen.
+    if (a === null && b === null) return 0;
+    if (a === null) return 1;
+    if (b === null) return -1;
+    return a - b;
+  }
+
+  private mapearItemReposicion(variante: VarianteParaReposicion): ItemReposicion {
+    const faltante = calcularFaltante(variante.stockActual, variante.stockDeseado);
+    return {
+      varianteId: variante.id,
+      productoId: variante.productoId,
+      producto: variante.producto.nombre,
+      marca: variante.producto.marca,
+      categoria: variante.producto.categoria,
+      color: variante.color,
+      volumen: variante.volumen,
+      sku: variante.sku,
+      stockActual: formatearDecimal(variante.stockActual),
+      stockDeseado: formatearDecimal(variante.stockDeseado),
+      faltante: formatearDecimal(faltante),
+    };
+  }
+
+  private formatearFilaReposicionCsv(item: ItemReposicion): string {
+    return [
+      item.marca ?? '',
+      item.categoria,
+      item.producto,
+      this.formatearVarianteReposicion(item.color, item.volumen),
+      item.stockActual,
+      item.stockDeseado,
+      item.faltante,
+    ]
+      .map((valor) => this.escaparCsv(valor))
+      .join(',');
+  }
+
+  private formatearVarianteReposicion(color: string | null, volumen: number | null): string {
+    if (color && volumen !== null) return `${color} ${volumen} vol`;
+    if (color) return color;
+    if (volumen !== null) return `${volumen} vol`;
+    return 'único';
+  }
+
+  private escaparCsv(valor: string): string {
+    if (/[",\n\r]/.test(valor)) {
+      return `"${valor.replace(/"/g, '""')}"`;
+    }
+    return valor;
   }
 
   private construirWhereProductos(dto: ListarProductosDto): Prisma.ProductWhereInput {
