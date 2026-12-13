@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { AuditAction, LedgerEntryType, LedgerOrigin, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { hoyOperacion } from '../common/fechas.js';
 import { AnularMovimientoDto } from './dto/anular-movimiento.dto.js';
 import { CrearMovimientoDto } from './dto/crear-movimiento.dto.js';
 import { ListarMovimientosDto } from './dto/listar-movimientos.dto.js';
@@ -21,11 +22,6 @@ function formatearFecha(fecha: Date): string {
 
 function formatearSaldo(valor: Prisma.Decimal): string {
   return valor.toFixed(2);
-}
-
-function hoyUtc(): Date {
-  const ahora = new Date();
-  return new Date(Date.UTC(ahora.getUTCFullYear(), ahora.getUTCMonth(), ahora.getUTCDate()));
 }
 
 function parsearFechaSoloDia(valor: string): Date {
@@ -110,7 +106,7 @@ export class MovimientosService {
     const importe = this.validarImporte(dto.importe);
     this.validarReglasDeNegocio(dto);
 
-    const fecha = dto.fecha ? parsearFechaSoloDia(dto.fecha) : hoyUtc();
+    const fecha = dto.fecha ? parsearFechaSoloDia(dto.fecha) : hoyOperacion();
     const concepto = dto.concepto.trim();
     const nota = dto.nota?.trim() || null;
 
@@ -226,7 +222,7 @@ export class MovimientosService {
         const contraasiento = await tx.ledgerEntry.create({
           data: {
             clienteId: original.clienteId,
-            fecha: hoyUtc(),
+            fecha: hoyOperacion(),
             tipo: LedgerEntryType.AJUSTE,
             concepto: `Anulación: ${original.concepto}`,
             importe: original.importe.neg(),

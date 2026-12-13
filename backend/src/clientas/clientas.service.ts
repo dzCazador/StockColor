@@ -7,6 +7,7 @@ import {
 import { AuditAction, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { normalizarTexto } from '../common/normalizacion.js';
+import { hoyOperacion } from '../common/fechas.js';
 import { CrearClientaDto } from './dto/crear-clienta.dto.js';
 import { ActualizarClientaDto } from './dto/actualizar-clienta.dto.js';
 import { ListarClientasDto } from './dto/listar-clientas.dto.js';
@@ -34,7 +35,7 @@ function inicioDeDiaUtc(fecha: Date): Date {
 }
 
 function diasDesde(fecha: Date): number {
-  const hoy = inicioDeDiaUtc(new Date());
+  const hoy = hoyOperacion();
   const objetivo = inicioDeDiaUtc(fecha);
   const diffMs = hoy.getTime() - objetivo.getTime();
   return Math.max(0, Math.floor(diffMs / 86_400_000));
