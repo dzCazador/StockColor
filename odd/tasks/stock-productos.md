@@ -77,7 +77,7 @@ Fuera de v1: órdenes de compra a proveedor, costo/promedio, lotes/vencimientos,
 ## Checklist
 
 - [x] T-01 Backend productos y variantes: módulo `stock`, DTOs, service, controller; `GET/POST /api/productos`, `GET/PATCH /api/productos/:id`, `POST /api/productos/:id/variantes`, `PATCH /api/variantes/:id`; faltante calculado; unicidad `NULLS NOT DISTINCT` mapeada a `DUPLICATE_VARIANT`; auditoría CREAR/MODIFICAR. Ruta: delegated direct. Evidencia: 6 endpoints, `stockActual=0` al crear y nunca editable por DTO, `DUPLICATE_VARIANT` en P2002, build+lint PASS, readback estructural PASS (commit `e53b006`).
-- [ ] T-02 Backend movimientos de stock: `POST /api/stock/movimientos` con signo por tipo/dirección, transacción movimiento+`stockActual`, bloqueo `STOCK_INSUFICIENTE`, `AuditLog`; `GET /api/stock/movimientos` y `GET /api/variantes/:id/movimientos` con filtros y paginación. Ruta: delegated direct.
+- [x] T-02 Backend movimientos de stock: `POST /api/stock/movimientos` con signo por tipo/dirección, transacción movimiento+`stockActual`, bloqueo `STOCK_INSUFICIENTE`, `AuditLog`; `GET /api/stock/movimientos` y `GET /api/variantes/:id/movimientos` con filtros y paginación. Ruta: delegated direct. Evidencia: `cantidad` firmada persistida y `stockActual` actualizado con el mismo delta en una transacción; `409 STOCK_INSUFICIENTE` antes de escribir si queda negativo; `GET /api/variantes/:id` agregado para el formulario de movimiento; build+lint PASS, readback PASS (commit `667cf68`).
 - [ ] T-03 Backend reposición y CSV: `GET /api/reposicion` (faltante > 0) y `GET /api/reposicion/export` (CSV con fecha de operación). Ruta: delegated direct.
 - [ ] T-04 Frontend stock: `services/stock.ts` + descarga CSV; `/stock` (listado por variante, filtros, alta producto/variante, editar variante), `/stock/detalle?id=` (producto + variantes + historial + registrar movimiento), `/stock/movimiento?varianteId=` (con stock resultante estimado y bloqueo negativo), `/reposicion` (faltantes agrupados por marca + export). Ruta: delegated direct.
 - [ ] T-05 Seed catálogo Framesi: script idempotente con `FRAMCOLOR GLAMOUR` (tonos de `06`) + `Oxidante Framesi` (5/10/20/30/40), `stockActual=0`, `stockDeseado=0`; reporta conteos. Verificar el total de tonos contra `06` (el título dice 86; el listado enumerado debe reconciliarse). Ruta: per-action.
@@ -99,11 +99,13 @@ Fuera de v1: órdenes de compra a proveedor, costo/promedio, lotes/vencimientos,
 
 Creada el 2026-12-13.
 
-- T-01 completada y commiteada (`e53b006 feat(stock): add products and variants with stock and shortfall`). Módulo `stock` con `ProductosController` (`api/productos`) y `VariantesController` (`api/variantes`), `StockService` transaccional con auditoría. Faltante `max(0, stockDeseado - stockActual)`; `stockActual` arranca en 0 y no se edita por DTO; duplicado de variante → `409 DUPLICATE_VARIANT`. T-02 next.
+- T-01 completada y commiteada (`e53b006 feat(stock): add products and variants with stock and shortfall`). Módulo `stock` con `ProductosController` (`api/productos`) y `VariantesController` (`api/variantes`), `StockService` transaccional con auditoría. Faltante `max(0, stockDeseado - stockActual)`; `stockActual` arranca en 0 y no se edita por DTO; duplicado de variante → `409 DUPLICATE_VARIANT`.
+- T-02 completada y commiteada (`667cf68 feat(stock): add stock movements with signed quantity and negative block`). `StockMovimientosController` (`api/stock/movimientos`) y ampliación de `VariantesController` (`GET /api/variantes/:id`, `GET /api/variantes/:id/movimientos`). Movimiento transaccional: `cantidad` firmada (ENTRADA +, SALIDA -, AJUSTE por `direccion`), update de `stockActual`, `AuditLog`; `409 STOCK_INSUFICIENTE` sin escritura si deja negativo. T-03 next.
 
 ## Verification evidence
 
 - T-01: `npm run build` (backend) PASS; `npm run lint` (backend) PASS; spot check de build por el orquestador PASS; readback estructural del `StockService`/controllers PASS.
+- T-02: `npm run build` (backend) PASS; `npm run lint` (backend) PASS; spot check de build por el orquestador PASS; readback del alta transaccional (`calcularCantidadFirmada`, chequeo `nuevoStock < 0`, `STOCK_INSUFICIENTE` antes de escribir) PASS.
 
 ## Open risks
 
