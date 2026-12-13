@@ -78,22 +78,30 @@ Los códigos de error son los de `odd/09-api.md` (`DUPLICATE_CLIENT`, `MOVEMENT_
 
 ## Checklist
 
-- [ ] T-01 Backend clientas: módulo, DTOs, service, controller, listado con agregados, CRUD y auditoría. Ruta: delegated direct.
-- [ ] T-02 Backend movimientos: alta con regla de signo, anulación con contra-asiento, campo `anulacionDeId` y migración aplicada. Ruta: delegated direct + migración per-action.
+- [x] T-01 Backend clientas: módulo, DTOs, service, controller, listado con agregados, CRUD y auditoría. Ruta: delegated direct.
+- [ ] T-02 Backend movimientos: alta con regla de signo, anulación con contra-asiento, campo `anulacionDeId` y migración aplicada. Ruta: delegated direct + migración per-action. **Bloqueada por decisión: `RESTRUCTURE` no es un tipo de movimiento.**
 - [ ] T-03 Frontend: `/clientas`, `/clientas/detalle`, `/movimientos/nuevo`, servicios y formateo. Ruta: delegated direct.
 - [ ] T-04 Verificación: builds/lint/tsc, smoke local con Supabase, limpieza de datos de prueba, commits y push. Ruta: per-action + inline.
 
 ## Progress
 
-Creada el 2026-12-12. Pendiente de implementación.
+Creada el 2026-12-12.
+
+- T-01 completada y commiteada (`feat(clientas): add listing and CRUD with ledger balance`). Endpoints: `GET /api/clientas`, `POST /api/clientas`, `GET /api/clientas/:id`, `PATCH /api/clientas/:id`, con saldo agregado, `ultimoMovimientoAt`, `diasSinMovimiento`, auditoría CREAR/MODIFICAR y códigos de error de `09`.
+- T-02 bloqueada: el usuario corrigió que `RESTRUCTURE` no es un tipo de movimiento. Falta decidir cómo se registra el caso GabyRocha de 310.000 (¿COMPRA o AJUSTE positivo?) antes de tocar el enum y la migración.
 
 ## Verification evidence
 
-Pendiente.
+- `npx prisma generate` (backend): PASS
+- `npm run build` (backend): PASS
+- `npm run lint` (backend): PASS
+- Readback estructural del controller/service y spot check del build por el orquestador: PASS
+- RDD suspendido: `gentle-ai review assess` devuelve `unassessable` porque OpenCode no es runtime elegible para revisión inmutable (solo claude-code/codex). Riesgo tratado como alto; verificación independiente prevista en T-04.
 
 ## Open risks
 
 - La agregación de saldo con `groupBy` y paginación puede necesitar ajuste si el volumen crece; v1 con decenas de clientas.
+- **Pendiente de decisión**: quitar `RESTRUCTURE` del enum `LedgerEntryType` (schema + migración) y de todos los documentos (`01`, `02`, `04`, `05`, `07`, `09`, `10`, `13`). Definir el reemplazo para el caso GabyRocha 310.000.
 - La anulación requiere migración nueva sobre la base ya migrada; se escribe el SQL a mano y se aplica con `prisma migrate deploy` (el pooler no permite shadow database).
 - El saldo se devuelve como string decimal para no perder precisión.
 
