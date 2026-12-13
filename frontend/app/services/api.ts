@@ -52,7 +52,15 @@ function redirectToExpiredLogin(): never {
   throw new ApiError(401, "UNAUTHENTICATED", message);
 }
 
-export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
+export type ApiEnvelopeResult<T> = {
+  data: T;
+  meta: unknown;
+};
+
+export async function apiFetchEnvelope<T>(
+  path: string,
+  options: ApiFetchOptions = {},
+): Promise<ApiEnvelopeResult<T>> {
   const { auth = true, headers, ...init } = options;
   const token = getSession()?.token ?? null;
 
@@ -105,5 +113,13 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
     throw new ApiError(response.status, code, message);
   }
 
-  return (payload?.data as T) ?? (undefined as T);
+  return {
+    data: (payload?.data as T) ?? (undefined as T),
+    meta: payload?.meta,
+  };
+}
+
+export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
+  const { data } = await apiFetchEnvelope<T>(path, options);
+  return data;
 }

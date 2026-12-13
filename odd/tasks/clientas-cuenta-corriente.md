@@ -79,8 +79,8 @@ Los códigos de error son los de `odd/09-api.md` (`DUPLICATE_CLIENT`, `MOVEMENT_
 ## Checklist
 
 - [x] T-01 Backend clientas: módulo, DTOs, service, controller, listado con agregados, CRUD y auditoría. Ruta: delegated direct.
-- [x] T-02 Backend movimientos: alta con regla de signo, anulación con contra-asiento, campo `anulacionDeId` y migración aplicada. Ruta: delegated direct + migración per-action. Evidencia: schema enum reduced, `anulacionDeId` + self-relation, migration `20261212130000_anulacion_movimientos` applied to Supabase, build/lint PASS, smoke 19/19 PASS (signos, saldos, 422 INVALID_AMOUNT, 400 VALIDATION_ERROR, 409 MOVEMENT_ALREADY_VOIDED, 409 MOVEMENT_ALREADY_VOIDED, 422 INVALID_MOVEMENT_STATE, cleanup OK). Decision resolved: restructure = `COMPRA` (sin tipo propio).
-- [ ] T-03 Frontend: `/clientas`, `/clientas/detalle`, `/movimientos/nuevo`, servicios y formateo. Ruta: delegated direct.
+- [x] T-02 Backend movimientos: alta con regla de signo, anulación con contra-asiento, campo `anulacionDeId` y migración aplicada. Ruta: delegated direct + migración per-action. Evidencia: schema enum reduced, `anulacionDeId` + self-relation, migration `20261212130000_anulacion_movimientos` applied to Supabase, build/lint PASS, smoke 19/19 PASS (signos, saldos, 422 INVALID_AMOUNT, 400 VALIDATION_ERROR, 409 MOVEMENT_ALREADY_VOIDED, 422 INVALID_MOVEMENT_STATE, cleanup OK). Decision resolved: restructure = `COMPRA` (sin tipo propio).
+- [x] T-03 Frontend: `/clientas`, `/clientas/detalle`, `/movimientos/nuevo`, `services/api.ts` (`apiFetchEnvelope`), `services/clientas.ts`, `services/format.ts`. Ruta: delegated direct + corrección inline. Evidencia: build OK (16 rutas estáticas), lint OK, IDs de clientas y movimientos tratados como UUID `string` (el writer los había tipado como `number`; corregido).
 - [ ] T-04 Verificación: builds/lint/tsc, smoke local con Supabase, limpieza de datos de prueba, commits y push. Ruta: per-action + inline.
 
 ## Progress
@@ -88,7 +88,8 @@ Los códigos de error son los de `odd/09-api.md` (`DUPLICATE_CLIENT`, `MOVEMENT_
 Creada el 2026-12-12.
 
 - T-01 completada y commiteada (`feat(clientas): add listing and CRUD with ledger balance`). Endpoints: `GET /api/clientas`, `POST /api/clientas`, `GET /api/clientas/:id`, `PATCH /api/clientas/:id`, con saldo agregado, `ultimoMovimientoAt`, `diasSinMovimiento`, auditoría CREAR/MODIFICAR y códigos de error de `09`.
-- T-02 completada (`feat(movimientos): add ledger movements with void by counter-entry`). Endpoint: `POST /api/clientas/:id/movimientos` con regla de signo, `anulacionDeId` único, contraasiento `AJUSTE`, y códigos de error de `09`. T-03 next.
+- T-02 completada (`feat(movimientos): add ledger movements with void by counter-entry`). Endpoint: `POST /api/clientas/:id/movimientos` con regla de signo, `anulacionDeId` único, contraasiento `AJUSTE`, y códigos de error de `09`.
+- T-03 completada. Servicios `apiFetchEnvelope`/`clientas.ts`/`format.ts` y las tres pantallas (listado con búsqueda/paginación/alta, detalle con cuenta corriente y anulación auditada, formulario de movimiento con validaciones condicionales). Build y lint del frontend PASS. Los IDs se manejan como UUID `string`, no `number`. T-04 next.
 
 ## Verification evidence
 
