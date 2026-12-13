@@ -216,6 +216,7 @@ Cuando la base no está disponible, `status` y `database` reflejan degradación 
 | 404 | `NOT_FOUND` | Recurso inexistente |
 | 409 | `DUPLICATE_CLIENT` | `nombreNormalizado` ya existe |
 | 409 | `DUPLICATE_IMPORT` | Archivo ya importado (mismo sha256) |
+| 409 | `DUPLICATE_VARIANT` | Ya existe una variante con ese color/volumen para el producto |
 | 409 | `MOVEMENT_ALREADY_VOIDED` | El movimiento ya tiene contraasiento |
 | 409 | `STOCK_INSUFICIENTE` | La salida/ajuste dejaría stock negativo |
 | 422 | `INVALID_AMOUNT` | Importe cero o inválido para el tipo |

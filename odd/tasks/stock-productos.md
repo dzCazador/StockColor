@@ -1,0 +1,117 @@
+# Feature: stock-productos
+
+## Objetivo
+
+Dar a la titular control real del stock del salón: qué productos y variantes hay, cuánto queda, cuánto quiere tener, qué falta comprar y dejar trazabilidad de cada entrada, salida y ajuste. Catálogo inicial Framesi (tinturas por color y oxidantes por volumen).
+
+## Problema
+
+Hoy el stock vive en la cabeza de la titular o en una planilla. No hay forma confiable de saber faltantes ni de auditar por qué un número cambió. Sin trazabilidad, un conteo mal cargado rompe la confianza en el inventario.
+
+## Por qué
+
+El stock es la otra mitad del negocio (además de las cuentas corrientes ya publicadas). El valor está en el faltante accionable (`stockDeseado - stockActual`) y en que todo cambio sea un movimiento auditable, nunca una edición silenciosa de un número.
+
+## Alcance v1
+
+- Catálogo de productos y variantes (tinturas por color, oxidantes por volumen, productos simples).
+- `stockActual` y `stockDeseado` por variante.
+- Movimientos de stock auditados: entrada, salida, ajuste.
+- Cálculo de faltante y pantalla de reposición con export CSV.
+- Seed del catálogo Framesi Glamour (tonos) + oxidantes (5, 10, 20, 30, 40).
+
+Fuera de v1: órdenes de compra a proveedor, costo/promedio, lotes/vencimientos, código de barras, múltiples depósitos, descuento automático desde comprobantes (se cablea cuando exista el módulo de comprobantes/importación).
+
+## Estado actual (reusar, no recrear)
+
+- `Product`, `ProductVariant`, `StockMovement` y los enums `StockMovementType`/`StockMovementReason` ya existen en `backend/prisma/schema.prisma`.
+- La migración inicial `20261212000000_init` ya incluye el índice único `ProductVariant(productoId, color, volumen) NULLS NOT DISTINCT`.
+- Placeholders de frontend: `(app)/stock/page.tsx`, `(app)/stock/detalle/page.tsx` (lee `?id=<productoId>`), `(app)/stock/movimiento/page.tsx` (lee `?varianteId=`), `(app)/reposicion/page.tsx`.
+- Formateo de moneda/fecha ya existe en `frontend/app/services/format.ts`; reusar.
+
+## Reglas de negocio
+
+- `stockActual` es materializado; la fuente de verdad es `SUM(StockMovement.cantidad)`. Deben coincidir.
+- `stockDeseado` es el objetivo de reposición. Faltante = `max(0, stockDeseado - stockActual)`.
+- **Nunca stock negativo**: si un movimiento deja `stockActual < 0`, se rechaza con `409 STOCK_INSUFICIENTE` y no se crea nada.
+- Todo cambio de stock crea un `StockMovement` y actualiza `stockActual` en la MISMA transacción, con `AuditLog` (entidad `StockMovement`).
+- `stockActual` NO se edita directo: se cambia con un movimiento (entrada/salida/ajuste). Los `PATCH` de variante solo tocan `stockDeseado`, `activo`, `sku`.
+- Movimientos inmutables: no se borran ni se editan.
+- `cantidad` se recibe en valor absoluto > 0; el signo lo aplica el servidor según `tipo` (`ENTRADA` +, `SALIDA` -, `AJUSTE` según `direccion` `SUMA|RESTA`).
+- Fechas de negocio en zona de operación (`America/Argentina/Buenos_Aires`), reusando `backend/src/common/fechas.ts`.
+
+## Contrato de API (alinear `odd/09-api.md`)
+
+- `GET /api/productos?q=&categoria=&activo=&soloFaltante=&limit=&offset=` → productos con variantes (cada variante: `stockActual`, `stockDeseado`, `faltante`, `activo`, `sku`, `color`, `volumen`).
+- `POST /api/productos` `{ nombre, marca?, categoria }`.
+- `GET /api/productos/:id` → producto + variantes.
+- `PATCH /api/productos/:id` `{ nombre?, marca?, categoria?, activo? }`.
+- `POST /api/productos/:id/variantes` `{ color?, volumen?, sku?, stockDeseado? }`. `stockActual` arranca en 0; el stock inicial se carga con un movimiento.
+- `PATCH /api/variantes/:id` `{ stockDeseado?, activo?, sku? }`.
+- `GET /api/variantes/:id/movimientos?limit=&offset=` → historial de la variante.
+- `GET /api/stock/movimientos?varianteId=&tipo=&motivo=&desde=&hasta=&limit=&offset=` → histórico global.
+- `POST /api/stock/movimientos` `{ varianteId, tipo, cantidad, motivo, direccion? (AJUSTE), comprobanteId?, nota? }`.
+- `GET /api/reposicion?marca=&categoria=&limit=&offset=` → variantes con faltante > 0.
+- `GET /api/reposicion/export` → CSV `marca,categoria,producto,variante,stock_actual,stock_deseado,faltante`, archivo `reposicion-YYYY-MM-DD.csv`.
+
+## Códigos de error
+
+- `STOCK_INSUFICIENTE` (409) — el movimiento dejaría stock negativo.
+- `DUPLICATE_VARIANT` (409) — combinación `(productoId, color, volumen)` ya existe. **Nuevo**: agregarlo a `odd/09-api.md`.
+- `INVALID_AMOUNT` (422) — `cantidad <= 0` o más de 2 decimales.
+- `VALIDATION_ERROR` (400), `NOT_FOUND` (404), `FORBIDDEN` (403) — reusar los existentes.
+
+## Ruta de implementación (ODD)
+
+- T-01: delegated direct (writer backend).
+- T-02: delegated direct (writer backend, secuencial).
+- T-03: delegated direct (writer backend).
+- T-04: delegated direct (writer frontend).
+- T-05: per-action (script de seed) + verificación inline.
+- T-06: per-action (smoke/builds) + verificación independiente + inline (cierre).
+
+## Pronóstico de entrega
+
+~2.500–3.200 líneas (backend + frontend + seed). Supera 400: estrategia del proyecto `exception-ok`, unidades de trabajo sobre `main` con commits separados y un push al cerrar la feature. Límites de slice = los commits de cada tarea.
+
+## Checklist
+
+- [x] T-01 Backend productos y variantes: módulo `stock`, DTOs, service, controller; `GET/POST /api/productos`, `GET/PATCH /api/productos/:id`, `POST /api/productos/:id/variantes`, `PATCH /api/variantes/:id`; faltante calculado; unicidad `NULLS NOT DISTINCT` mapeada a `DUPLICATE_VARIANT`; auditoría CREAR/MODIFICAR. Ruta: delegated direct. Evidencia: 6 endpoints, `stockActual=0` al crear y nunca editable por DTO, `DUPLICATE_VARIANT` en P2002, build+lint PASS, readback estructural PASS (commit `e53b006`).
+- [ ] T-02 Backend movimientos de stock: `POST /api/stock/movimientos` con signo por tipo/dirección, transacción movimiento+`stockActual`, bloqueo `STOCK_INSUFICIENTE`, `AuditLog`; `GET /api/stock/movimientos` y `GET /api/variantes/:id/movimientos` con filtros y paginación. Ruta: delegated direct.
+- [ ] T-03 Backend reposición y CSV: `GET /api/reposicion` (faltante > 0) y `GET /api/reposicion/export` (CSV con fecha de operación). Ruta: delegated direct.
+- [ ] T-04 Frontend stock: `services/stock.ts` + descarga CSV; `/stock` (listado por variante, filtros, alta producto/variante, editar variante), `/stock/detalle?id=` (producto + variantes + historial + registrar movimiento), `/stock/movimiento?varianteId=` (con stock resultante estimado y bloqueo negativo), `/reposicion` (faltantes agrupados por marca + export). Ruta: delegated direct.
+- [ ] T-05 Seed catálogo Framesi: script idempotente con `FRAMCOLOR GLAMOUR` (tonos de `06`) + `Oxidante Framesi` (5/10/20/30/40), `stockActual=0`, `stockDeseado=0`; reporta conteos. Verificar el total de tonos contra `06` (el título dice 86; el listado enumerado debe reconciliarse). Ruta: per-action.
+- [ ] T-06 Verificación: builds/lint/tsc, smoke local con Supabase (entrada/salida/ajuste, `STOCK_INSUFICIENTE`, faltante, CSV, conciliación `SUM(StockMovement.cantidad) == stockActual`, `DUPLICATE_VARIANT`), limpieza de datos de prueba, verificación independiente del diff, commits y push. Ruta: per-action + inline.
+
+## Criterios de aceptación
+
+1. `GET /api/productos` devuelve productos con variantes, `stockActual`, `stockDeseado` y `faltante`.
+2. Crear producto y variantes respeta unicidad `(productoId, color, volumen)` con `NULLS NOT DISTINCT`; duplicado → `DUPLICATE_VARIANT`.
+3. `POST /api/stock/movimientos` aplica el signo correcto y actualiza `stockActual` en la misma transacción.
+4. Una salida/ajuste que deja stock negativo falla con `STOCK_INSUFICIENTE` sin crear movimiento.
+5. `stockActual` coincide con `SUM(StockMovement.cantidad)` por variante.
+6. Reposición devuelve solo variantes con `faltante = max(0, stockDeseado - stockActual) > 0` y el CSV respeta el encabezado.
+7. La UI permite listar, filtrar, crear producto/variante, editar `stockDeseado`, registrar movimientos y exportar reposición.
+8. Builds y lint limpios; smoke con datos reales y limpieza posterior.
+9. Commits por unidad, sin atribución de IA.
+
+## Progress
+
+Creada el 2026-12-13.
+
+- T-01 completada y commiteada (`e53b006 feat(stock): add products and variants with stock and shortfall`). Módulo `stock` con `ProductosController` (`api/productos`) y `VariantesController` (`api/variantes`), `StockService` transaccional con auditoría. Faltante `max(0, stockDeseado - stockActual)`; `stockActual` arranca en 0 y no se edita por DTO; duplicado de variante → `409 DUPLICATE_VARIANT`. T-02 next.
+
+## Verification evidence
+
+- T-01: `npm run build` (backend) PASS; `npm run lint` (backend) PASS; spot check de build por el orquestador PASS; readback estructural del `StockService`/controllers PASS.
+
+## Open risks
+
+- El listado de tonos en `06` podría no sumar exactamente 86; el seed debe reconciliar el conteo y avisar si difiere.
+- El descuento automático de stock por venta (`ReceiptItem.varianteId`) queda para la feature de comprobantes/importación; acá solo se cubre el movimiento manual con `motivo=VENTA`.
+- `stockActual` directo está deshabilitado a propósito (solo vía movimiento) para no romper la conciliación.
+- Si el catálogo crece mucho, `GET /api/productos` con variantes anidadas puede necesitar shape por variante o paginación server-side; v1 con decenas de variantes.
+
+## Next step
+
+Aprobado el plan: empezar T-01 (backend de productos y variantes).
