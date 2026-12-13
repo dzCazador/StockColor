@@ -30,3 +30,13 @@ export function esSaldoAFavor(saldo: string): boolean {
   const monto = Number(saldo);
   return Number.isFinite(monto) && monto < 0;
 }
+
+export function formatearCantidad(valor: string | number): string {
+  const monto = typeof valor === "number" ? valor : Number(valor);
+  if (!Number.isFinite(monto)) {
+    return String(valor);
+  }
+  return new Intl.NumberFormat("es-AR", {
+    maximumFractionDigits: 2,
+  }).format(monto);
+}
