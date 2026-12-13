@@ -50,15 +50,16 @@ Base: `/api`. Autenticación: `Authorization: Bearer <JWT>` salvo endpoints púb
 Request:
 
 ```json
-{ "usuario": "la titular", "clave": "********" }
+{ "usuario": "admin", "clave": "********" }
 ```
 
-Response `data`:
+Response `data` (implementado; coincide con `auth.controller.ts` y el frontend):
 
 ```json
 {
-  "accessToken": "<jwt>",
-  "user": { "id": "<uuid>", "usuario": "la titular", "rol": "ADMIN" }
+  "token": "<jwt>",
+  "usuario": "admin",
+  "rol": "ADMIN"
 }
 ```
 
