@@ -7,6 +7,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { HealthModule } from './health/health.module.js';
 import { ClientasModule } from './clientas/clientas.module.js';
+import { StockModule } from './stock/stock.module.js';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard.js';
 import { RolesGuard } from './common/guards/roles.guard.js';
 
@@ -28,6 +29,7 @@ import { RolesGuard } from './common/guards/roles.guard.js';
     AuthModule,
     HealthModule,
     ClientasModule,
+    StockModule,
   ],
   providers: [
     {
