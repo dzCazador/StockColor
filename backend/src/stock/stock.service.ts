@@ -5,19 +5,39 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { AuditAction, Prisma } from '@prisma/client';
+import { AuditAction, Prisma, StockMovementReason, StockMovementType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CrearProductoDto } from './dto/crear-producto.dto.js';
 import { ActualizarProductoDto } from './dto/actualizar-producto.dto.js';
 import { ListarProductosDto } from './dto/listar-productos.dto.js';
 import { CrearVarianteDto } from './dto/crear-variante.dto.js';
 import { ActualizarVarianteDto } from './dto/actualizar-variante.dto.js';
+import { CrearMovimientoStockDto } from './dto/crear-movimiento-stock.dto.js';
+import { ListarMovimientosStockDto } from './dto/listar-movimientos-stock.dto.js';
+import { ListarMovimientosVarianteDto } from './dto/listar-movimientos-variante.dto.js';
 
 type ProductoConVariantes = Prisma.ProductGetPayload<{
   include: { variantes: true };
 }>;
 
 type VariantePersistida = Prisma.ProductVariantGetPayload<Record<string, never>>;
+
+type VarianteConProducto = Prisma.ProductVariantGetPayload<{
+  include: { producto: { select: { id: true; nombre: true; marca: true } } };
+}>;
+
+type MovimientoConVariante = Prisma.StockMovementGetPayload<{
+  include: {
+    variante: {
+      select: {
+        id: true;
+        color: true;
+        volumen: true;
+        producto: { select: { id: true; nombre: true; marca: true } };
+      };
+    };
+  };
+}>;
 
 function esErrorDeDuplicado(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
@@ -30,6 +50,44 @@ function formatearDecimal(valor: Prisma.Decimal): string {
 function calcularFaltante(stockActual: Prisma.Decimal, stockDeseado: Prisma.Decimal): Prisma.Decimal {
   const faltante = stockDeseado.sub(stockActual);
   return faltante.gt(0) ? faltante : new Prisma.Decimal(0);
+}
+
+function parsearFechaSoloDia(valor: string): Date {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
+    throw new BadRequestException({
+      code: 'VALIDATION_ERROR',
+      message: 'La fecha debe tener formato YYYY-MM-DD',
+    });
+  }
+
+  const [anioStr, mesStr, diaStr] = valor.split('-');
+  const anio = Number(anioStr);
+  const mes = Number(mesStr);
+  const dia = Number(diaStr);
+  const fecha = new Date(Date.UTC(anio, mes - 1, dia));
+
+  if (
+    fecha.getUTCFullYear() !== anio ||
+    fecha.getUTCMonth() !== mes - 1 ||
+    fecha.getUTCDate() !== dia
+  ) {
+    throw new BadRequestException({
+      code: 'VALIDATION_ERROR',
+      message: 'La fecha no es válida',
+    });
+  }
+
+  return fecha;
+}
+
+function inicioDeDiaUtc(fecha: Date): Date {
+  return new Date(Date.UTC(fecha.getUTCFullYear(), fecha.getUTCMonth(), fecha.getUTCDate()));
+}
+
+function inicioDeDiaSiguienteUtc(fecha: Date): Date {
+  return new Date(
+    Date.UTC(fecha.getUTCFullYear(), fecha.getUTCMonth(), fecha.getUTCDate() + 1),
+  );
 }
 
 @Injectable()
@@ -314,6 +372,163 @@ export class StockService {
     return this.mapearVariante(actualizada);
   }
 
+  async obtenerVariantePorId(id: string) {
+    const variante = await this.prisma.productVariant.findUnique({
+      where: { id },
+      include: { producto: { select: { id: true, nombre: true, marca: true } } },
+    });
+
+    if (!variante) {
+      throw new NotFoundException({ code: 'NOT_FOUND', message: 'Variante no encontrada' });
+    }
+
+    return this.mapearVarianteConProducto(variante);
+  }
+
+  async crearMovimientoStock(dto: CrearMovimientoStockDto, usuarioId: string) {
+    const cantidad = this.validarCantidadMovimiento(dto.cantidad);
+    this.validarReglasMovimiento(dto);
+
+    const resultado = await this.prisma.$transaction(async (tx) => {
+      const variante = await tx.productVariant.findUnique({
+        where: { id: dto.varianteId },
+        include: { producto: { select: { id: true, nombre: true, marca: true } } },
+      });
+
+      if (!variante) {
+        throw new NotFoundException({ code: 'NOT_FOUND', message: 'Variante no encontrada' });
+      }
+
+      if (dto.comprobanteId) {
+        const comprobante = await tx.receipt.findUnique({
+          where: { id: dto.comprobanteId },
+          select: { id: true },
+        });
+        if (!comprobante) {
+          throw new NotFoundException({ code: 'NOT_FOUND', message: 'Comprobante no encontrado' });
+        }
+      }
+
+      const cantidadFirmada = this.calcularCantidadFirmada(dto.tipo, dto.direccion, cantidad);
+      const nuevoStock = variante.stockActual.add(cantidadFirmada);
+
+      if (nuevoStock.lt(0)) {
+        throw new ConflictException({
+          code: 'STOCK_INSUFICIENTE',
+          message: 'El movimiento dejaría el stock en negativo',
+        });
+      }
+
+      const movimiento = await tx.stockMovement.create({
+        data: {
+          varianteId: dto.varianteId,
+          tipo: dto.tipo,
+          cantidad: cantidadFirmada,
+          motivo: dto.motivo,
+          comprobanteId: dto.comprobanteId ?? null,
+          nota: dto.nota?.trim() || null,
+          creadoPorId: usuarioId,
+        },
+      });
+
+      const varianteActualizada = await tx.productVariant.update({
+        where: { id: dto.varianteId },
+        data: { stockActual: nuevoStock },
+        include: { producto: { select: { id: true, nombre: true, marca: true } } },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          usuarioId,
+          accion: AuditAction.CREAR,
+          entidad: 'StockMovement',
+          entidadId: movimiento.id,
+          detalle: {
+            varianteId: dto.varianteId,
+            tipo: dto.tipo,
+            motivo: dto.motivo,
+          },
+        },
+      });
+
+      return { movimiento, variante: varianteActualizada };
+    });
+
+    return {
+      movimiento: this.mapearMovimiento(resultado.movimiento),
+      variante: this.mapearVarianteConProducto(resultado.variante),
+    };
+  }
+
+  async listarMovimientosStock(dto: ListarMovimientosStockDto) {
+    if (dto.varianteId) {
+      await this.asegurarVarianteExiste(dto.varianteId);
+    }
+
+    const where: Prisma.StockMovementWhereInput = {};
+    if (dto.varianteId) where.varianteId = dto.varianteId;
+    if (dto.tipo) where.tipo = dto.tipo;
+    if (dto.motivo) where.motivo = dto.motivo;
+
+    const rangoFecha = this.construirRangoCreadoEn(dto.desde, dto.hasta);
+    if (rangoFecha) where.creadoEn = rangoFecha;
+
+    const [movimientos, total] = await this.prisma.$transaction([
+      this.prisma.stockMovement.findMany({
+        where,
+        orderBy: { creadoEn: 'desc' },
+        skip: dto.offset,
+        take: dto.limit,
+        include: {
+          variante: {
+            select: {
+              id: true,
+              color: true,
+              volumen: true,
+              producto: { select: { id: true, nombre: true, marca: true } },
+            },
+          },
+        },
+      }),
+      this.prisma.stockMovement.count({ where }),
+    ]);
+
+    return {
+      data: movimientos.map((movimiento) => this.mapearMovimientoConVariante(movimiento)),
+      meta: { total, limit: dto.limit, offset: dto.offset },
+    };
+  }
+
+  async listarMovimientosPorVariante(varianteId: string, dto: ListarMovimientosVarianteDto) {
+    await this.asegurarVarianteExiste(varianteId);
+
+    const where: Prisma.StockMovementWhereInput = { varianteId };
+    const [movimientos, total] = await this.prisma.$transaction([
+      this.prisma.stockMovement.findMany({
+        where,
+        orderBy: { creadoEn: 'desc' },
+        skip: dto.offset,
+        take: dto.limit,
+        include: {
+          variante: {
+            select: {
+              id: true,
+              color: true,
+              volumen: true,
+              producto: { select: { id: true, nombre: true, marca: true } },
+            },
+          },
+        },
+      }),
+      this.prisma.stockMovement.count({ where }),
+    ]);
+
+    return {
+      data: movimientos.map((movimiento) => this.mapearMovimientoConVariante(movimiento)),
+      meta: { total, limit: dto.limit, offset: dto.offset },
+    };
+  }
+
   private construirWhereProductos(dto: ListarProductosDto): Prisma.ProductWhereInput {
     const where: Prisma.ProductWhereInput = {};
 
@@ -392,5 +607,160 @@ export class StockService {
       faltante: formatearDecimal(faltante),
       activo: variante.activo,
     };
+  }
+
+  private mapearVarianteConProducto(variante: VarianteConProducto) {
+    const faltante = calcularFaltante(variante.stockActual, variante.stockDeseado);
+
+    return {
+      id: variante.id,
+      productoId: variante.productoId,
+      sku: variante.sku,
+      color: variante.color,
+      volumen: variante.volumen,
+      stockActual: formatearDecimal(variante.stockActual),
+      stockDeseado: formatearDecimal(variante.stockDeseado),
+      faltante: formatearDecimal(faltante),
+      activo: variante.activo,
+      producto: {
+        id: variante.producto.id,
+        nombre: variante.producto.nombre,
+        marca: variante.producto.marca,
+      },
+    };
+  }
+
+  private mapearMovimiento(movimiento: {
+    id: string;
+    varianteId: string;
+    tipo: StockMovementType;
+    cantidad: Prisma.Decimal;
+    motivo: StockMovementReason;
+    comprobanteId: string | null;
+    nota: string | null;
+    creadoPorId: string | null;
+    creadoEn: Date;
+  }) {
+    return {
+      id: movimiento.id,
+      varianteId: movimiento.varianteId,
+      tipo: movimiento.tipo,
+      cantidad: formatearDecimal(movimiento.cantidad),
+      motivo: movimiento.motivo,
+      comprobanteId: movimiento.comprobanteId,
+      nota: movimiento.nota,
+      creadoPorId: movimiento.creadoPorId,
+      creadoEn: movimiento.creadoEn,
+    };
+  }
+
+  private mapearMovimientoConVariante(movimiento: MovimientoConVariante) {
+    return {
+      id: movimiento.id,
+      varianteId: movimiento.varianteId,
+      tipo: movimiento.tipo,
+      cantidad: formatearDecimal(movimiento.cantidad),
+      motivo: movimiento.motivo,
+      comprobanteId: movimiento.comprobanteId,
+      nota: movimiento.nota,
+      creadoPorId: movimiento.creadoPorId,
+      creadoEn: movimiento.creadoEn,
+      variante: {
+        id: movimiento.variante.id,
+        color: movimiento.variante.color,
+        volumen: movimiento.variante.volumen,
+        producto: {
+          id: movimiento.variante.producto.id,
+          nombre: movimiento.variante.producto.nombre,
+          marca: movimiento.variante.producto.marca,
+        },
+      },
+    };
+  }
+
+  private async asegurarVarianteExiste(varianteId: string): Promise<void> {
+    const variante = await this.prisma.productVariant.findUnique({
+      where: { id: varianteId },
+      select: { id: true },
+    });
+
+    if (!variante) {
+      throw new NotFoundException({ code: 'NOT_FOUND', message: 'Variante no encontrada' });
+    }
+  }
+
+  private validarCantidadMovimiento(valor: number): Prisma.Decimal {
+    const cantidad = new Prisma.Decimal(valor);
+    if (!cantidad.isFinite() || cantidad.lte(0) || cantidad.decimalPlaces() > 2) {
+      throw new UnprocessableEntityException({
+        code: 'INVALID_AMOUNT',
+        message: 'La cantidad debe ser mayor a 0 y tener como máximo 2 decimales',
+      });
+    }
+    return cantidad;
+  }
+
+  private validarReglasMovimiento(dto: CrearMovimientoStockDto): void {
+    if (dto.tipo === StockMovementType.AJUSTE) {
+      if (!dto.direccion) {
+        throw new BadRequestException({
+          code: 'VALIDATION_ERROR',
+          message: 'La dirección es obligatoria para ajustes',
+        });
+      }
+      return;
+    }
+
+    // ENTRADA/SALIDA: se rechaza direccion para evitar ambigüedad (el signo lo define el tipo).
+    if (dto.direccion !== undefined) {
+      throw new BadRequestException({
+        code: 'VALIDATION_ERROR',
+        message: 'La dirección solo aplica a ajustes',
+      });
+    }
+  }
+
+  private calcularCantidadFirmada(
+    tipo: StockMovementType,
+    direccion: 'SUMA' | 'RESTA' | undefined,
+    cantidad: Prisma.Decimal,
+  ): Prisma.Decimal {
+    if (tipo === StockMovementType.ENTRADA) {
+      return cantidad;
+    }
+    if (tipo === StockMovementType.SALIDA) {
+      return cantidad.neg();
+    }
+    return direccion === 'RESTA' ? cantidad.neg() : cantidad;
+  }
+
+  private construirRangoCreadoEn(
+    desde: string | undefined,
+    hasta: string | undefined,
+  ): Prisma.DateTimeFilter | undefined {
+    if (!desde && !hasta) return undefined;
+
+    // Los filtros son días contables (YYYY-MM-DD) interpretados en convención UTC medianoche,
+    // consistente con parsearFechaSoloDia/hoyOperacion. Se aplica rango inclusivo sobre creadoEn.
+    const rango: Prisma.DateTimeFilter = {};
+
+    if (desde) {
+      const desdeFecha = parsearFechaSoloDia(desde);
+      rango.gte = inicioDeDiaUtc(desdeFecha);
+    }
+
+    if (hasta) {
+      const hastaFecha = parsearFechaSoloDia(hasta);
+      rango.lt = inicioDeDiaSiguienteUtc(hastaFecha);
+    }
+
+    if (desde && hasta && rango.gte && rango.lt && rango.gte >= rango.lt) {
+      throw new BadRequestException({
+        code: 'VALIDATION_ERROR',
+        message: 'La fecha desde no puede ser posterior a hasta',
+      });
+    }
+
+    return rango;
   }
 }
