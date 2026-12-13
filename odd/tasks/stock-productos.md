@@ -111,7 +111,7 @@ Creada el 2026-12-13.
 
 ## Open risks
 
-- El listado de tonos en `06` podría no sumar exactamente 86; el seed debe reconciliar el conteo y avisar si difiere.
+- **Catálogo del seed (decisión tomada)**: `odd/06` declara 86 tonos pero enumera 92. Además, el PDF 2026 (`doc/FRAMCOLOR GLAMOUR  2026.pdf`) contradice al menos un grupo: página 9 (texto vectorial real) dice `Cool Natural = 4.16, 6.16, 7.16`, mientras el doc lista `5.61, 6.61, 7.61, 8.61`; y la página 3 (OCR) muestra `4.46 5.46 6.46 7.46 8.46 9.46` para Irish, donde el doc lista solo 4. Las páginas 2–8 del PDF son imágenes raster y el OCR no es confiable para reconstruir el catálogo. **Decisión del usuario: sembrar los 92 tonos de `odd/06` tal cual** y corregir desde la UI si algún código no coincide. Un color mal sembrado no es editable (`PATCH /variantes/:id` solo toca `stockDeseado`, `activo`, `sku`): se corrige creando la variante correcta y desactivando la errónea.
 - El descuento automático de stock por venta (`ReceiptItem.varianteId`) queda para la feature de comprobantes/importación; acá solo se cubre el movimiento manual con `motivo=VENTA`.
 - `stockActual` directo está deshabilitado a propósito (solo vía movimiento) para no romper la conciliación.
 - Si el catálogo crece mucho, `GET /api/productos` con variantes anidadas puede necesitar shape por variante o paginación server-side; v1 con decenas de variantes.
