@@ -8,6 +8,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { HealthModule } from './health/health.module.js';
 import { ClientasModule } from './clientas/clientas.module.js';
 import { StockModule } from './stock/stock.module.js';
+import { ComprobantesModule } from './comprobantes/comprobantes.module.js';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard.js';
 import { RolesGuard } from './common/guards/roles.guard.js';
 
@@ -30,6 +31,7 @@ import { RolesGuard } from './common/guards/roles.guard.js';
     HealthModule,
     ClientasModule,
     StockModule,
+    ComprobantesModule,
   ],
   providers: [
     {
