@@ -26,6 +26,7 @@ function fechaHoyLocal(): string {
 type VarianteOpcion = {
   varianteId: string;
   label: string;
+  sku: string;
   precio: string;
   stockActual: number;
 };
@@ -33,6 +34,7 @@ type VarianteOpcion = {
 type Linea = {
   key: string;
   varianteId: string;
+  busqueda: string;
   cantidad: string;
   valorUnitario: string;
 };
@@ -48,6 +50,7 @@ function flattenVariantes(productos: Producto[]): VarianteOpcion[] {
       opciones.push({
         varianteId: v.id,
         label: partes.join(" "),
+        sku: v.sku ?? "",
         precio: p.precio,
         stockActual: v.stockActual,
       });
@@ -57,7 +60,13 @@ function flattenVariantes(productos: Producto[]): VarianteOpcion[] {
 }
 
 function nuevaLinea(): Linea {
-  return { key: crypto.randomUUID(), varianteId: "", cantidad: "1", valorUnitario: "" };
+  return { key: crypto.randomUUID(), varianteId: "", busqueda: "", cantidad: "1", valorUnitario: "" };
+}
+
+function filtrarOpciones(opciones: VarianteOpcion[], busqueda: string): VarianteOpcion[] {
+  const q = busqueda.trim().toLowerCase();
+  if (!q) return opciones;
+  return opciones.filter((o) => o.label.toLowerCase().includes(q) || o.sku.toLowerCase().includes(q));
 }
 
 function NuevoRemitoContent() {
@@ -105,7 +114,8 @@ function NuevoRemitoContent() {
         setOpciones(flattenVariantes(res.data));
       } catch (err) {
         if (!active) return;
-        setProductosError(err instanceof ApiError ? err.message : "No se pudieron cargar los productos.");
+        const msg = err instanceof ApiError ? err.message : "No se pudieron cargar los productos.";
+        setProductosError(msg);
       }
     })();
     return () => { active = false; };
@@ -126,10 +136,27 @@ function NuevoRemitoContent() {
 
   function seleccionarVariante(key: string, varianteId: string) {
     const op = opciones.find((o) => o.varianteId === varianteId);
-    actualizarLinea(key, {
-      varianteId,
-      valorUnitario: op?.precio ?? "",
-    });
+    actualizarLinea(key, { varianteId, valorUnitario: op?.precio ?? "" });
+  }
+
+  function onBusquedaChange(key: string, valor: string) {
+    const filtradas = filtrarOpciones(opciones, valor);
+    if (filtradas.length === 1) {
+      const unica = filtradas[0];
+      actualizarLinea(key, { busqueda: valor, varianteId: unica.varianteId, valorUnitario: unica.precio });
+      return;
+    }
+    // si lo que se escribió ya no coincide con la seleccionada, limpiar selección
+    setLineas((prev) =>
+      prev.map((l) => {
+        if (l.key !== key) return l;
+        const seleccionada = opciones.find((o) => o.varianteId === l.varianteId);
+        const sigueCoincidiendo = seleccionada
+          ? seleccionada.label.toLowerCase().includes(valor.trim().toLowerCase()) || seleccionada.sku.toLowerCase().includes(valor.trim().toLowerCase())
+          : false;
+        return { ...l, busqueda: valor, ...(sigueCoincidiendo ? {} : { varianteId: "", valorUnitario: "" }) };
+      }),
+    );
   }
 
   function agregarLinea() {
@@ -143,10 +170,7 @@ function NuevoRemitoContent() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setErrorGeneral(null);
-    if (!clienteId) {
-      setErrorGeneral("Falta la clienta.");
-      return;
-    }
+    if (!clienteId) { setErrorGeneral("Falta la clienta."); return; }
     const items = [];
     for (const l of lineas) {
       if (!l.varianteId) { setErrorGeneral("Seleccioná un producto en todas las líneas."); return; }
@@ -200,7 +224,7 @@ function NuevoRemitoContent() {
           </p>
         </header>
 
-        {productosError ? <p className="mb-4 text-sm text-red-700">{productosError}</p> : null}
+        {productosError ? <p className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{productosError}</p> : null}
         {errorGeneral ? <p className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{errorGeneral}</p> : null}
 
         <form onSubmit={handleSubmit} className="space-y-6">
@@ -223,7 +247,10 @@ function NuevoRemitoContent() {
 
           <section className="rounded-lg border border-slate-200 bg-white">
             <div className="flex items-center justify-between border-b border-slate-200 p-4">
-              <h2 className="text-base font-medium text-slate-900">Productos</h2>
+              <div>
+                <h2 className="text-base font-medium text-slate-900">Productos</h2>
+                <p className="text-xs text-slate-500">Tip: escribí el SKU o nombre; si hay una sola coincidencia se selecciona sola.</p>
+              </div>
               <button type="button" onClick={agregarLinea} className="inline-flex items-center gap-2 rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100">
                 <Plus className="h-4 w-4" /> Agregar línea
               </button>
@@ -244,23 +271,31 @@ function NuevoRemitoContent() {
                     const cant = Number(linea.cantidad);
                     const precio = Number(linea.valorUnitario);
                     const subtotal = Number.isFinite(cant) && Number.isFinite(precio) ? cant * precio : 0;
-                    const op = opciones.find((o) => o.varianteId === linea.varianteId);
+                    const filtradas = filtrarOpciones(opciones, linea.busqueda);
+                    const seleccionada = opciones.find((o) => o.varianteId === linea.varianteId);
                     return (
                       <tr key={linea.key}>
                         <td className="px-4 py-3">
+                          <input
+                            type="text"
+                            value={linea.busqueda}
+                            onChange={(e) => onBusquedaChange(linea.key, e.target.value)}
+                            placeholder="Buscar por SKU o nombre..."
+                            className="block w-full min-w-[260px] rounded-md border border-slate-300 px-3 py-2 text-sm"
+                          />
                           <select
                             value={linea.varianteId}
                             onChange={(e) => seleccionarVariante(linea.key, e.target.value)}
-                            className="block w-full min-w-[260px] rounded-md border border-slate-300 px-3 py-2 text-sm"
+                            className="mt-2 block w-full min-w-[260px] rounded-md border border-slate-300 px-3 py-2 text-sm"
                           >
-                            <option value="">Seleccionar...</option>
-                            {opciones.map((o) => (
+                            <option value="">{filtradas.length === 0 ? "Sin coincidencias" : "Seleccionar..."}</option>
+                            {filtradas.slice(0, 50).map((o) => (
                               <option key={o.varianteId} value={o.varianteId}>
-                                {o.label} (stock: {o.stockActual})
+                                {o.sku ? `${o.sku} — ` : ""}{o.label} (stock: {o.stockActual})
                               </option>
                             ))}
                           </select>
-                          {op ? <p className="mt-1 text-xs text-slate-500">Stock disponible: {op.stockActual}</p> : null}
+                          {seleccionada ? <p className="mt-1 text-xs text-slate-500">Seleccionado: {seleccionada.label} · Stock: {seleccionada.stockActual}</p> : null}
                         </td>
                         <td className="px-4 py-3">
                           <input type="number" min={1} step={1} value={linea.cantidad} onChange={(e) => actualizarLinea(linea.key, { cantidad: e.target.value })} className="block w-24 rounded-md border border-slate-300 px-3 py-2 text-sm" />
