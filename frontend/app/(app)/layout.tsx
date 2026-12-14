@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import {
   CircleHelp,
@@ -44,6 +44,16 @@ function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { usuario, rol, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  // Mantiene vivo Render mientras haya una sesión abierta en el navegador.
+  useEffect(() => {
+    const ping = () => {
+      void fetch("/api/health", { method: "GET", cache: "no-store" }).catch(() => undefined);
+    };
+    ping();
+    const id = window.setInterval(ping, 10 * 60 * 1000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const navContent = (
     <>
