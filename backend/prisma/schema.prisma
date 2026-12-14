@@ -105,6 +105,7 @@ model LedgerEntry {
   importe        Decimal         @db.Decimal(12, 2)
   medioPago      PaymentMethod?
   origen         LedgerOrigin    @default(MANUAL)
+  importKey      String?        @unique
   comprobanteId  String?         @unique
   nota           String?
   creadoPorId    String?
