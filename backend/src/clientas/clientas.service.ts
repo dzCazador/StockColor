@@ -14,7 +14,8 @@ import { ListarClientasDto } from './dto/listar-clientas.dto.js';
 
 type ResumenLedger = {
   saldo: Prisma.Decimal;
-  ultimoMovimientoAt: Date | null;
+  ultimoPagoAt: Date | null;
+  ultimaCompraAt: Date | null;
 };
 
 type ClientaBase = {
@@ -159,7 +160,6 @@ export class ClientasService {
     const resumenes = await this.obtenerResumenes([clienta.id]);
     const resumen = resumenes.get(clienta.id);
     const saldo = resumen?.saldo ?? new Prisma.Decimal(0);
-    const ultimoMovimientoAt = resumen?.ultimoMovimientoAt ?? null;
 
     return {
       id: clienta.id,
@@ -168,8 +168,7 @@ export class ClientasService {
       telefono: clienta.telefono,
       activo: clienta.activo,
       saldo: formatearSaldo(saldo),
-      ultimoMovimientoAt: ultimoMovimientoAt ? formatearFecha(ultimoMovimientoAt) : null,
-      diasSinMovimiento: ultimoMovimientoAt ? diasDesde(ultimoMovimientoAt) : null,
+      ...this.calcularPago(resumen, saldo),
       creadoEn: clienta.creadoEn,
       actualizadoEn: clienta.actualizadoEn,
     };
@@ -289,26 +288,70 @@ export class ClientasService {
       return resumenes;
     }
 
-    const grupos = await this.prisma.ledgerEntry.groupBy({
-      by: ['clienteId'],
-      where: { clienteId: { in: clienteIds } },
-      _sum: { importe: true },
-      _max: { fecha: true },
-    });
+    const [grupos, pagos, compras] = await Promise.all([
+      this.prisma.ledgerEntry.groupBy({
+        by: ['clienteId'],
+        where: { clienteId: { in: clienteIds } },
+        _sum: { importe: true },
+      }),
+      this.prisma.ledgerEntry.groupBy({
+        by: ['clienteId'],
+        where: {
+          clienteId: { in: clienteIds },
+          tipo: 'PAGO',
+          contraasiento: { is: null },
+        },
+        _max: { fecha: true },
+      }),
+      this.prisma.ledgerEntry.groupBy({
+        by: ['clienteId'],
+        where: {
+          clienteId: { in: clienteIds },
+          tipo: 'COMPRA',
+          contraasiento: { is: null },
+        },
+        _max: { fecha: true },
+      }),
+    ]);
+
+    const ultimosPagos = new Map<string, Date | null>();
+    for (const pago of pagos) {
+      ultimosPagos.set(pago.clienteId, pago._max.fecha ?? null);
+    }
+
+    const ultimasCompras = new Map<string, Date | null>();
+    for (const compra of compras) {
+      ultimasCompras.set(compra.clienteId, compra._max.fecha ?? null);
+    }
 
     for (const grupo of grupos) {
       resumenes.set(grupo.clienteId, {
         saldo: grupo._sum.importe ?? new Prisma.Decimal(0),
-        ultimoMovimientoAt: grupo._max.fecha ?? null,
+        ultimoPagoAt: ultimosPagos.get(grupo.clienteId) ?? null,
+        ultimaCompraAt: ultimasCompras.get(grupo.clienteId) ?? null,
       });
     }
 
     return resumenes;
   }
 
+  private calcularPago(resumen: ResumenLedger | undefined, saldo: Prisma.Decimal) {
+    const ultimoPagoAt = resumen?.ultimoPagoAt ?? null;
+    const ultimaCompraAt = resumen?.ultimaCompraAt ?? null;
+    const diasSinPago = ultimoPagoAt ? diasDesde(ultimoPagoAt) : null;
+    const diasDesdeUltimaCompra = ultimaCompraAt ? diasDesde(ultimaCompraAt) : null;
+
+    return {
+      ultimoPagoAt: ultimoPagoAt ? formatearFecha(ultimoPagoAt) : null,
+      ultimaCompraAt: ultimaCompraAt ? formatearFecha(ultimaCompraAt) : null,
+      diasSinPago,
+      diasDesdeUltimaCompra,
+      pagoVencido: saldo.gt(0) && (diasSinPago === null || diasSinPago > 30),
+    };
+  }
+
   private mapearClientaListado(clienta: ClientaBase, resumen: ResumenLedger | undefined) {
     const saldo = resumen?.saldo ?? new Prisma.Decimal(0);
-    const ultimoMovimientoAt = resumen?.ultimoMovimientoAt ?? null;
 
     return {
       id: clienta.id,
@@ -317,8 +360,7 @@ export class ClientasService {
       telefono: clienta.telefono,
       activo: clienta.activo,
       saldo: formatearSaldo(saldo),
-      ultimoMovimientoAt: ultimoMovimientoAt ? formatearFecha(ultimoMovimientoAt) : null,
-      diasSinMovimiento: ultimoMovimientoAt ? diasDesde(ultimoMovimientoAt) : null,
+      ...this.calcularPago(resumen, saldo),
     };
   }
 

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { Dialog } from "radix-ui";
-import { Plus, Search, X } from "lucide-react";
+import { AlertTriangle, Plus, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError } from "../../services/api";
 import { crearClienta, listarClientas, type ClientaListItem, type Paginacion } from "../../services/clientas";
@@ -310,7 +310,7 @@ export default function ClientasPage() {
           <div>
             <h1 className="text-2xl font-semibold text-slate-900">Clientas</h1>
             <p className="mt-1 text-sm text-slate-600">
-              Consultá el saldo de cada clienta y los días desde su último movimiento.
+              Consultá el saldo de cada clienta y los días desde su último pago.
             </p>
           </div>
           {isAdmin ? (
@@ -426,10 +426,10 @@ export default function ClientasPage() {
                         Saldo
                       </th>
                       <th scope="col" className="px-4 py-3 font-semibold text-slate-700">
-                        Último movimiento
+                        Último pago
                       </th>
                       <th scope="col" className="px-4 py-3 font-semibold text-slate-700">
-                        Días sin movimiento
+                        Días sin pagar
                       </th>
                       <th scope="col" className="px-4 py-3 font-semibold text-slate-700">
                         Estado
@@ -442,6 +442,12 @@ export default function ClientasPage() {
                   <tbody className="divide-y divide-slate-200 bg-white">
                     {items.map((clienta) => {
                       const saldoAFavor = esSaldoAFavor(clienta.saldo);
+                      const sinPago = !clienta.ultimoPagoAt && Boolean(clienta.ultimaCompraAt);
+                      const diasTexto = clienta.ultimoPagoAt
+                        ? etiquetaDias(clienta.diasSinPago)
+                        : clienta.ultimaCompraAt
+                          ? etiquetaDias(clienta.diasDesdeUltimaCompra)
+                          : "—";
                       return (
                         <tr key={clienta.id} className="hover:bg-slate-50">
                           <td className="px-4 py-3 text-slate-900">
@@ -458,8 +464,38 @@ export default function ClientasPage() {
                               <div className="text-xs font-medium text-emerald-700">Saldo a favor</div>
                             ) : null}
                           </td>
-                          <td className="px-4 py-3 text-slate-700">{formatearFecha(clienta.ultimoMovimientoAt)}</td>
-                          <td className="px-4 py-3 text-slate-700">{etiquetaDias(clienta.diasSinMovimiento)}</td>
+                          <td className="px-4 py-3 text-slate-700">
+                            {clienta.ultimoPagoAt ? (
+                              formatearFecha(clienta.ultimoPagoAt)
+                            ) : clienta.ultimaCompraAt ? (
+                              <>
+                                <div>Sin pagos</div>
+                                <div className="text-xs text-slate-500">
+                                  Última compra: {formatearFecha(clienta.ultimaCompraAt)}
+                                </div>
+                              </>
+                            ) : (
+                              "Sin movimientos"
+                            )}
+                          </td>
+                          <td className="px-4 py-3">
+                            {clienta.pagoVencido ? (
+                              <span
+                                className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 ring-1 ring-inset ring-red-200"
+                                title="Más de 30 días sin pagar"
+                              >
+                                <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                                {diasTexto === "—" ? "Sin pagos registrados" : diasTexto}
+                                {sinPago ? <span className="text-red-600">desde compra</span> : null}
+                                <span className="sr-only">{sinPago ? " Más de 30 días sin pagar, no hay pagos registrados" : " Más de 30 días sin pagar"}</span>
+                              </span>
+                            ) : (
+                              <span className="text-slate-700">
+                                {diasTexto}
+                                {sinPago ? <span className="ml-1 text-xs text-slate-500">desde compra</span> : null}
+                              </span>
+                            )}
+                          </td>
                           <td className="px-4 py-3">
                             <span
                               className={[

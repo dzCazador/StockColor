@@ -20,7 +20,7 @@ export function formatearFecha(fecha: string | null): string {
 }
 
 export function etiquetaDias(dias: number | null): string {
-  if (dias === null) return "Sin movimientos";
+  if (dias === null) return "Sin pagos";
   if (dias === 0) return "Hoy";
   if (dias === 1) return "1 día";
   return `${dias} días`;

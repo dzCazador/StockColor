@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Dialog } from "radix-ui";
-import { ArrowLeft, Plus, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError } from "../../../services/api";
 import {
@@ -408,6 +408,14 @@ function ClientaDetalleContent() {
   }
 
   const saldoAFavor = clienta ? esSaldoAFavor(clienta.saldo) : false;
+  const sinPago = clienta ? !clienta.ultimoPagoAt && Boolean(clienta.ultimaCompraAt) : false;
+  const diasTexto = clienta
+    ? clienta.ultimoPagoAt
+      ? etiquetaDias(clienta.diasSinPago)
+      : clienta.ultimaCompraAt
+        ? etiquetaDias(clienta.diasDesdeUltimaCompra)
+        : "—"
+    : "—";
   const puedeAnterior = movOffset > 0;
   const puedeSiguiente = movOffset + movimientos.length < movMeta.total;
 
@@ -475,15 +483,49 @@ function ClientaDetalleContent() {
             </p>
           </div>
           <div className="rounded-lg border border-slate-200 bg-white p-5">
-            <p className="text-sm font-medium text-slate-600">Último movimiento</p>
-            <p className="mt-2 text-2xl font-semibold text-slate-900">
-              {clienta ? formatearFecha(clienta.ultimoMovimientoAt) : "—"}
-            </p>
+            <p className="text-sm font-medium text-slate-600">Último pago</p>
+            {clienta ? (
+              clienta.ultimoPagoAt ? (
+                <p className="mt-2 text-2xl font-semibold text-slate-900">
+                  {formatearFecha(clienta.ultimoPagoAt)}
+                </p>
+              ) : clienta.ultimaCompraAt ? (
+                <>
+                  <p className="mt-2 text-2xl font-semibold text-slate-900">Sin pagos</p>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Última compra: {formatearFecha(clienta.ultimaCompraAt)}
+                  </p>
+                </>
+              ) : (
+                <p className="mt-2 text-2xl font-semibold text-slate-900">Sin movimientos</p>
+              )
+            ) : (
+              <p className="mt-2 text-2xl font-semibold text-slate-900">—</p>
+            )}
           </div>
           <div className="rounded-lg border border-slate-200 bg-white p-5">
-            <p className="text-sm font-medium text-slate-600">Días sin movimiento</p>
+            <p className="text-sm font-medium text-slate-600">Días sin pagar</p>
             <p className="mt-2 text-2xl font-semibold text-slate-900">
-              {clienta ? etiquetaDias(clienta.diasSinMovimiento) : "—"}
+              {clienta ? (
+                clienta.pagoVencido ? (
+                  <span
+                    className="inline-flex flex-wrap items-center gap-1.5 rounded-lg bg-red-50 px-2 py-1 text-xl font-semibold text-red-700 ring-1 ring-inset ring-red-200"
+                    title="Más de 30 días sin pagar"
+                  >
+                    <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+                    {diasTexto === "—" ? "Sin pagos registrados" : diasTexto}
+                    {sinPago ? <span className="text-base font-medium text-red-600">desde compra</span> : null}
+                    <span className="sr-only">{sinPago ? " Más de 30 días sin pagar, no hay pagos registrados" : " Más de 30 días sin pagar"}</span>
+                  </span>
+                ) : (
+                  <>
+                    {diasTexto}
+                    {sinPago ? <span className="ml-1 text-sm font-medium text-slate-500">desde compra</span> : null}
+                  </>
+                )
+              ) : (
+                "—"
+              )}
             </p>
           </div>
         </section>

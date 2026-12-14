@@ -7,8 +7,11 @@ export type ClientaListItem = {
   telefono: string | null;
   activo: boolean;
   saldo: string;
-  ultimoMovimientoAt: string | null;
-  diasSinMovimiento: number | null;
+  ultimoPagoAt: string | null;
+  ultimaCompraAt: string | null;
+  diasSinPago: number | null;
+  diasDesdeUltimaCompra: number | null;
+  pagoVencido: boolean;
 };
 
 export type ClientaDetalle = ClientaListItem & {

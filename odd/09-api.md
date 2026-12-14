@@ -84,7 +84,9 @@ Query params:
 | `limit` | Opcional. Default 20, máximo 100 |
 | `offset` | Opcional. Default 0 |
 
-`data` (ítem): `{ id, nombre, alias, telefono, activo, saldo, ultimoMovimientoAt, diasSinMovimiento }`.
+`data` (ítem): `{ id, nombre, alias, telefono, activo, saldo, ultimoPagoAt, ultimaCompraAt, diasSinPago, diasDesdeUltimaCompra, pagoVencido }`.
+
+`ultimoPagoAt` es la fecha del último movimiento `PAGO` no anulado; la alerta (`pagoVencido`) se activa cuando `saldo > 0` y pasaron más de 30 días desde ese pago (o no hay ningún pago). Cuando no hay pagos, las pantallas muestran la fecha de la última compra (`ultimaCompraAt`) como respaldo, rotulada explícitamente, y eso no desactiva la alerta de pago vencido.
 
 ## Movimientos
 
