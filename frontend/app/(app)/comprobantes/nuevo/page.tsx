@@ -69,6 +69,10 @@ function filtrarOpciones(opciones: VarianteOpcion[], busqueda: string): Variante
   return opciones.filter((o) => o.label.toLowerCase().includes(q) || o.sku.toLowerCase().includes(q));
 }
 
+function textoOpcion(o: VarianteOpcion): string {
+  return `${o.sku ? `${o.sku} — ` : ""}${o.label}`;
+}
+
 function NuevoRemitoContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -79,6 +83,7 @@ function NuevoRemitoContent() {
   const [clientaError, setClientaError] = useState<string | null>(null);
   const [opciones, setOpciones] = useState<VarianteOpcion[]>([]);
   const [productosError, setProductosError] = useState<string | null>(null);
+  const [lineaAbierta, setLineaAbierta] = useState<string | null>(null);
 
   const [fecha, setFecha] = useState<string>(() => fechaHoyLocal());
   const [numero, setNumero] = useState("");
@@ -134,26 +139,28 @@ function NuevoRemitoContent() {
     setLineas((prev) => prev.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   }
 
-  function seleccionarVariante(key: string, varianteId: string) {
-    const op = opciones.find((o) => o.varianteId === varianteId);
-    actualizarLinea(key, { varianteId, valorUnitario: op?.precio ?? "" });
+  function seleccionarVariante(key: string, opcion: VarianteOpcion) {
+    actualizarLinea(key, { varianteId: opcion.varianteId, busqueda: textoOpcion(opcion), valorUnitario: opcion.precio });
+    setLineaAbierta(null);
   }
 
   function onBusquedaChange(key: string, valor: string) {
     const filtradas = filtrarOpciones(opciones, valor);
+    setLineaAbierta(key);
     if (filtradas.length === 1) {
       const unica = filtradas[0];
       actualizarLinea(key, { busqueda: valor, varianteId: unica.varianteId, valorUnitario: unica.precio });
       return;
     }
-    // si lo que se escribió ya no coincide con la seleccionada, limpiar selección
     setLineas((prev) =>
       prev.map((l) => {
         if (l.key !== key) return l;
         const seleccionada = opciones.find((o) => o.varianteId === l.varianteId);
-        const sigueCoincidiendo = seleccionada
-          ? seleccionada.label.toLowerCase().includes(valor.trim().toLowerCase()) || seleccionada.sku.toLowerCase().includes(valor.trim().toLowerCase())
-          : false;
+        const sigueCoincidiendo =
+          seleccionada !== undefined &&
+          (textoOpcion(seleccionada).toLowerCase() === valor.trim().toLowerCase() ||
+            seleccionada.label.toLowerCase().includes(valor.trim().toLowerCase()) ||
+            seleccionada.sku.toLowerCase().includes(valor.trim().toLowerCase()));
         return { ...l, busqueda: valor, ...(sigueCoincidiendo ? {} : { varianteId: "", valorUnitario: "" }) };
       }),
     );
@@ -249,7 +256,7 @@ function NuevoRemitoContent() {
             <div className="flex items-center justify-between border-b border-slate-200 p-4">
               <div>
                 <h2 className="text-base font-medium text-slate-900">Productos</h2>
-                <p className="text-xs text-slate-500">Tip: escribí el SKU o nombre; si hay una sola coincidencia se selecciona sola.</p>
+                <p className="text-xs text-slate-500">Escribí SKU o nombre para buscar; si hay una sola coincidencia se selecciona sola.</p>
               </div>
               <button type="button" onClick={agregarLinea} className="inline-flex items-center gap-2 rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100">
                 <Plus className="h-4 w-4" /> Agregar línea
@@ -273,38 +280,52 @@ function NuevoRemitoContent() {
                     const subtotal = Number.isFinite(cant) && Number.isFinite(precio) ? cant * precio : 0;
                     const filtradas = filtrarOpciones(opciones, linea.busqueda);
                     const seleccionada = opciones.find((o) => o.varianteId === linea.varianteId);
+                    const mostrarLista = lineaAbierta === linea.key && linea.busqueda.trim().length > 0 && !seleccionada;
                     return (
                       <tr key={linea.key}>
-                        <td className="px-4 py-3">
-                          <input
-                            type="text"
-                            value={linea.busqueda}
-                            onChange={(e) => onBusquedaChange(linea.key, e.target.value)}
-                            placeholder="Buscar por SKU o nombre..."
-                            className="block w-full min-w-[260px] rounded-md border border-slate-300 px-3 py-2 text-sm"
-                          />
-                          <select
-                            value={linea.varianteId}
-                            onChange={(e) => seleccionarVariante(linea.key, e.target.value)}
-                            className="mt-2 block w-full min-w-[260px] rounded-md border border-slate-300 px-3 py-2 text-sm"
-                          >
-                            <option value="">{filtradas.length === 0 ? "Sin coincidencias" : "Seleccionar..."}</option>
-                            {filtradas.slice(0, 50).map((o) => (
-                              <option key={o.varianteId} value={o.varianteId}>
-                                {o.sku ? `${o.sku} — ` : ""}{o.label} (stock: {o.stockActual})
-                              </option>
-                            ))}
-                          </select>
-                          {seleccionada ? <p className="mt-1 text-xs text-slate-500">Seleccionado: {seleccionada.label} · Stock: {seleccionada.stockActual}</p> : null}
+                        <td className="px-4 py-3 align-top">
+                          <div className="relative min-w-[280px]">
+                            <input
+                              type="text"
+                              value={linea.busqueda}
+                              onChange={(e) => onBusquedaChange(linea.key, e.target.value)}
+                              onFocus={() => setLineaAbierta(linea.key)}
+                              onBlur={() => window.setTimeout(() => setLineaAbierta((k) => (k === linea.key ? null : k)), 120)}
+                              placeholder="Buscar por SKU o nombre..."
+                              className="block w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                              autoComplete="off"
+                            />
+                            {mostrarLista ? (
+                              <div className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-md border border-slate-200 bg-white shadow-lg">
+                                {filtradas.length === 0 ? (
+                                  <div className="px-3 py-2 text-sm text-slate-500">Sin coincidencias</div>
+                                ) : (
+                                  filtradas.slice(0, 30).map((o) => (
+                                    <button
+                                      key={o.varianteId}
+                                      type="button"
+                                      onMouseDown={(e) => e.preventDefault()}
+                                      onClick={() => seleccionarVariante(linea.key, o)}
+                                      className="block w-full px-3 py-2 text-left text-sm hover:bg-slate-100"
+                                    >
+                                      <span className="font-medium text-slate-900">{o.sku ? `${o.sku} — ` : ""}{o.label}</span>
+                                      <span className="ml-2 text-slate-500">(stock: {o.stockActual})</span>
+                                    </button>
+                                  ))
+                                )}
+                              </div>
+                            ) : null}
+                          </div>
+                          {seleccionada ? <p className="mt-1 text-xs text-slate-500">Stock disponible: {seleccionada.stockActual}</p> : null}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-4 py-3 align-top">
                           <input type="number" min={1} step={1} value={linea.cantidad} onChange={(e) => actualizarLinea(linea.key, { cantidad: e.target.value })} className="block w-24 rounded-md border border-slate-300 px-3 py-2 text-sm" />
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-4 py-3 align-top">
                           <input type="number" min={0} step="0.01" value={linea.valorUnitario} onChange={(e) => actualizarLinea(linea.key, { valorUnitario: e.target.value })} className="block w-32 rounded-md border border-slate-300 px-3 py-2 text-sm" />
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap text-slate-700">{formatearMoneda(subtotal)}</td>
-                        <td className="px-4 py-3">
+                        <td className="px-4 py-3 whitespace-nowrap text-slate-700 align-top">{formatearMoneda(subtotal)}</td>
+                        <td className="px-4 py-3 align-top">
                           <button type="button" onClick={() => quitarLinea(linea.key)} className="rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-red-700" aria-label="Quitar línea">
                             <Trash2 className="h-4 w-4" />
                           </button>
