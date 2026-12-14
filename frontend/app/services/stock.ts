@@ -42,11 +42,9 @@ export type MovimientoStock = {
   varianteId: string;
   tipo: TipoMovimientoStock;
   cantidad: string;
-  cantidadSigned: string;
   motivo: MotivoMovimientoStock;
   comprobanteId: string | null;
   nota: string | null;
-  fecha: string;
   creadoEn: string;
 };
 

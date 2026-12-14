@@ -8,7 +8,7 @@ import { ArrowLeft, PackagePlus, Pencil, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError } from "../../../services/api";
 import { esIdValido } from "../../../services/clientas";
-import { formatearCantidad, formatearFecha } from "../../../services/format";
+import { formatearCantidad } from "../../../services/format";
 import {
   actualizarProducto,
   actualizarVariante,
@@ -49,13 +49,27 @@ function aNumeroPositivo(valor: string): number | null {
   return numero;
 }
 
-function signoCantidad(cantidadSigned: string): string {
-  const numero = Number(cantidadSigned);
-  if (!Number.isFinite(numero)) return formatearCantidad(cantidadSigned);
+function signoCantidad(cantidad: string): string {
+  const numero = Number(cantidad);
+  if (!Number.isFinite(numero)) return formatearCantidad(cantidad);
   const texto = formatearCantidad(Math.abs(numero));
   if (numero > 0) return `+${texto}`;
   if (numero < 0) return `-${texto}`;
   return texto;
+}
+
+const formateadorFechaHoraStock = new Intl.DateTimeFormat("es-AR", {
+  timeZone: "America/Argentina/Buenos_Aires",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+function formatearFechaHoraStock(fecha: string): string {
+  const date = new Date(fecha);
+  return Number.isNaN(date.getTime()) ? fecha : formateadorFechaHoraStock.format(date);
 }
 
 type ModoVariante = "COLOR" | "VOLUMEN" | "SIMPLE";
@@ -320,6 +334,7 @@ function StockDetalleContent() {
   const [movimientos, setMovimientos] = useState<MovimientoStock[]>([]);
   const [movMeta, setMovMeta] = useState<Paginacion>({ total: 0, limit: LIMITE_MOVIMIENTOS, offset: 0 });
   const [movOffset, setMovOffset] = useState(0);
+  const [movReloadTick, setMovReloadTick] = useState(0);
   const [movLoading, setMovLoading] = useState(false);
   const [movError, setMovError] = useState<string | null>(null);
 
@@ -390,7 +405,7 @@ function StockDetalleContent() {
     return () => {
       active = false;
     };
-  }, [varianteSeleccionadaId, movOffset, reloadTick]);
+  }, [varianteSeleccionadaId, movOffset, reloadTick, movReloadTick]);
 
   function refrescar(): void {
     setLoading(true);
@@ -650,6 +665,7 @@ function StockDetalleContent() {
                                 setMovimientos([]);
                                 setVarianteSeleccionadaId(variante.id);
                                 setMovOffset(0);
+                                setMovReloadTick((n) => n + 1);
                               }}
                               className="inline-flex items-center rounded-md px-2 py-1 text-sm font-medium text-slate-700 underline decoration-slate-300 underline-offset-4 hover:text-slate-900 hover:decoration-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-400"
                             >
@@ -744,10 +760,10 @@ function StockDetalleContent() {
                   <tbody className="divide-y divide-slate-200 bg-white">
                     {movimientos.map((mov) => (
                       <tr key={mov.id} className="hover:bg-slate-50">
-                        <td className="whitespace-nowrap px-4 py-3 text-slate-700">{formatearFecha(mov.fecha)}</td>
+                        <td className="whitespace-nowrap px-4 py-3 text-slate-700">{formatearFechaHoraStock(mov.creadoEn)}</td>
                         <td className="px-4 py-3 text-slate-700">{etiquetaTipoMovimientoStock(mov.tipo)}</td>
-                        <td className={`whitespace-nowrap px-4 py-3 font-medium ${Number(mov.cantidadSigned) < 0 ? "text-red-700" : Number(mov.cantidadSigned) > 0 ? "text-emerald-700" : "text-slate-700"}`}>
-                          {signoCantidad(mov.cantidadSigned)}
+                        <td className={`whitespace-nowrap px-4 py-3 font-medium ${Number(mov.cantidad) < 0 ? "text-red-700" : Number(mov.cantidad) > 0 ? "text-emerald-700" : "text-slate-700"}`}>
+                          {signoCantidad(mov.cantidad)}
                         </td>
                         <td className="px-4 py-3 text-slate-700">{etiquetaMotivoMovimientoStock(mov.motivo)}</td>
                         <td className="px-4 py-3 text-slate-700">{mov.comprobanteId ?? "—"}</td>
