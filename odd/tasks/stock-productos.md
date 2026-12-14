@@ -126,4 +126,4 @@ Creada el 2026-12-13.
 
 ## Next step
 
-Fix de los blockers de verificación independiente antes del push: (1) `sku/color null` rompe el normalizador en PATCH/POST variante (500 en UI para variantes sembradas); (2) historial de movimientos muestra `undefined/—` por mismatch `cantidadSigned/fecha` vs `cantidad/creadoEn`; (3) “Ver movimientos” puede quedar colgado al re-seleccionar la variante actual. Luego push (decisión del usuario).
+Blockers de la verificación independiente corregidos en `19315b4` (null en sku/color/marca) y `206929b` (historial usa `cantidad`/`creadoEn`; “Ver movimientos” re-dispara con nonce). Build y lint PASS en backend y frontend. Pendiente: smoke en vivo de PATCH de variante con `sku: null` y del historial (no ejecutado). Luego push (decisión del usuario).
