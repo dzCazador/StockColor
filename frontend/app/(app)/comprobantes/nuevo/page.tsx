@@ -109,7 +109,7 @@ function NuevoRemitoContent() {
     let active = true;
     void (async () => {
       try {
-        const res = await listarProductos({ activo: true, limit: 200, offset: 0 });
+        const res = await listarProductos({ activo: true, limit: 100, offset: 0 });
         if (!active) return;
         setOpciones(flattenVariantes(res.data));
       } catch (err) {
