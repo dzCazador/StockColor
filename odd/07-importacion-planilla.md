@@ -15,6 +15,21 @@ La importación es un procedimiento controlado, no una pantalla de autoservicio 
 - **Nunca modifica el archivo fuente**: `doc/Peluqueras.xls` se lee en modo solo lectura.
 - **Trazable**: cada corrida crea un `ImportRun` con `sha256`, estado y resultado.
 
+## Correcciones verificadas sobre el archivo real (2026-12-14)
+
+Estas correcciones surgen de releer `doc/Peluqueras.xls` completo y tienen precedencia sobre las secciones siguientes:
+
+- **`Valores` es B:E**, no G:J: B nombre, C saldo, D fecha (serial Excel), E días. Filas 1 título, 2 total (`SALDO` = 2.012.153), 4–25 clientas (3, 20 y 22 vacías).
+- **20 clientas**, 16 hojas de detalle, 6 alias (`Cintia`↔`Cintia Saavedra`, `Cristina`↔`Cristina Sepulveda`, `Pedro`↔`Pedro ` con espacio final, `Gaby Rocha`↔`GabyRocha`, `Roxana Gutierrez`↔`RoxanaG`, `Lucas Mercado`↔`LucasMercado`).
+- **505 movimientos**; `SUM(N)` == saldo de `Valores` en **16/16 hojas, diferencia 0**. El saldo corrido `O` es correcto en los 505 (sin saltos); hay intermedios negativos válidos que no son discontinuidades.
+- **Fechas y montos son numéricos**: `L` es serial DATE (rango 2020-05-25 → 2026-12-11) y `N` es float (formato de celda ARS con negativos entre paréntesis, pero el valor guardado es un número con signo real).
+- **La fila de etiquetas** (`Fecha`/`Importe`/`Saldo`) está en fila 1, 2 o 3 según la hoja: se saltea por contenido, nunca por posición.
+- **El orden del archivo no es cronológico** en 5 hojas (Cintia tiene dos inversiones que cruzan meses). Persistir la fecha real; no depender del orden para idempotencia.
+- **Clasificación con precedencia por concepto** (el signo solo desempata): `restruct`→`COMPRA`; `diferencia`/`dif compra`→`AJUSTE`; `saldo anterior`/`saldo compra`→`AJUSTE` (saldo arrastrado); `pago`/`transf`/`efectiv`/`entrega`/`mp`/`mercado`/`bbva`/`frances`/`prov`→`PAGO`; `compra`→`COMPRA` **aunque el importe sea negativo** (`Robert!31 -10.000`, `Pedro!18 -10.800`); sin coincidencia, signo.
+- **Comprobantes (B:J) fuera de v1**: la importación cargada implementa solo clientas y ledger. `Receipt`/`ReceiptItem` y la conciliación quedan para una feature posterior.
+- **Clienta sin hoja**: un único `AJUSTE` de apertura por el saldo de `Valores`, con fecha de `Valores` y nota de revisión. No se simulan compras, pagos ni fechas.
+- **Idempotencia**: columna `LedgerEntry.importKey` única; clave `planilla:<clienteNormalizado>:<fecha>:<tipo>:<importe>:<ocurrencia>` y `planilla-apertura:<clienteNormalizado>`.
+
 ## Herramienta
 
 | Componente | Elección |
@@ -33,7 +48,7 @@ El script se ejecuta desde la máquina de desarrollo con variables de entorno v�
 2. **Hash**: calcular SHA-256 del archivo fuente.
 3. **ImportRun**: crear registro `EN_CURSO` con archivo, sha256, `iniciadoEn`.
 4. **Lectura**: abrir workbook y enumerar hojas.
-5. **Clientas desde Valores**: leer el resumen (G/H/I/J) y crear o reutilizar `Client` por `nombreNormalizado` para toda clienta nombrada.
+5. **Clientas desde Valores**: leer el resumen (**B/C/D/E**: nombre, saldo, fecha de último movimiento, días) y crear o reutilizar `Client` por `nombreNormalizado` para toda clienta nombrada.
 6. **Hojas de detalle**: por cada hoja de clienta (excluyendo `Valores`, `Lista Precios`, `Hoja8`) importar ledger (L:O) y comprobantes (B:J).
 7. **Apertura sin detalle**: si la clienta no tiene hoja, crear `LedgerEntry` `AJUSTE` por el saldo informado en `Valores` con concepto `"Saldo inicial sin detalle"`, `origen = IMPORTACION`, nota de trazabilidad y marca de revisión.
 8. **Diferencia de saldo**: si la hoja existe pero `SUM(ledger importado)` difiere del saldo de `Valores`, crear `LedgerEntry` `AJUSTE` por el delta con concepto `"Ajuste de diferencia de importación"` y nota de revisión.
@@ -76,6 +91,8 @@ Toda clienta nombrada en `Valores` se crea aunque no tenga hoja. `Roxy` (saldo 0
 | O | (referencia) | Se usa para control de importación/reporte, no se persiste como saldo |
 
 ### Inferencia de tipo
+
+> **Reemplazada** por la precedencia por concepto de «Correcciones verificadas sobre el archivo real»: el concepto manda y el signo solo desempata. Esta tabla queda como referencia histórica.
 
 | Condición sobre concepto / importe | `tipo` |
 |---|---|
