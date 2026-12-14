@@ -730,10 +730,10 @@ export class StockService {
 
   private validarPrecio(valor: number | null): Prisma.Decimal {
     const precio = new Prisma.Decimal(valor ?? Number.NaN);
-    if (!precio.isFinite() || precio.lte(0) || precio.decimalPlaces() > 2) {
+    if (!precio.isFinite() || precio.lt(0) || precio.decimalPlaces() > 2) {
       throw new UnprocessableEntityException({
         code: 'INVALID_AMOUNT',
-        message: 'El precio debe ser mayor a 0 y tener como máximo 2 decimales',
+        message: 'El precio debe ser mayor o igual a 0 y tener como máximo 2 decimales',
       });
     }
     return precio;

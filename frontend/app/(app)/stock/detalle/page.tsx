@@ -63,13 +63,13 @@ function aPrecio(valor: string): number | null {
   if (!texto) return null;
   if (!/^\d+(\.\d{1,2})?$/.test(texto)) return null;
   const numero = Number(texto);
-  if (!Number.isFinite(numero) || numero <= 0) return null;
+  if (!Number.isFinite(numero) || numero < 0) return null;
   return numero;
 }
 
 function precioParaInput(precio: string): string {
   const numero = Number(precio);
-  if (!Number.isFinite(numero) || numero <= 0) return "";
+  if (!Number.isFinite(numero) || numero < 0) return "";
   return String(numero);
 }
 
