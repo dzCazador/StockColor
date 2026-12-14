@@ -340,13 +340,15 @@ export class ClientasService {
     const ultimaCompraAt = resumen?.ultimaCompraAt ?? null;
     const diasSinPago = ultimoPagoAt ? diasDesde(ultimoPagoAt) : null;
     const diasDesdeUltimaCompra = ultimaCompraAt ? diasDesde(ultimaCompraAt) : null;
+    // Con pagos se mide desde el último pago; sin pagos, desde la última compra.
+    const diasReferencia = diasSinPago ?? diasDesdeUltimaCompra;
 
     return {
       ultimoPagoAt: ultimoPagoAt ? formatearFecha(ultimoPagoAt) : null,
       ultimaCompraAt: ultimaCompraAt ? formatearFecha(ultimaCompraAt) : null,
       diasSinPago,
       diasDesdeUltimaCompra,
-      pagoVencido: saldo.gt(0) && (diasSinPago === null || diasSinPago > 30),
+      pagoVencido: saldo.gt(0) && diasReferencia !== null && diasReferencia > 30,
     };
   }
 
