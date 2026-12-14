@@ -180,8 +180,8 @@ model ProductVariant {
   sku           String?
   color         String?
   volumen       Int?
-  stockActual   Decimal  @default(0) @db.Decimal(12, 2)
-  stockDeseado  Decimal  @default(0) @db.Decimal(12, 2)
+  stockActual   Int      @default(0)
+  stockDeseado  Int      @default(0)
   activo        Boolean  @default(true)
   creadoEn      DateTime @default(now())
   actualizadoEn DateTime @updatedAt
@@ -200,7 +200,7 @@ model StockMovement {
   id             String              @id @default(uuid())
   varianteId     String
   tipo           StockMovementType
-  cantidad       Decimal             @db.Decimal(12, 2) // Con signo: positivo entrada, negativo salida/ajuste según convención.
+  cantidad       Int // Con signo: positivo entrada, negativo salida/ajuste según convención.
   motivo         StockMovementReason
   comprobanteId  String?
   nota           String?

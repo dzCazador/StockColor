@@ -54,22 +54,17 @@ type ItemReposicion = {
   color: string | null;
   volumen: number | null;
   sku: string | null;
-  stockActual: string;
-  stockDeseado: string;
-  faltante: string;
+  stockActual: number;
+  stockDeseado: number;
+  faltante: number;
 };
 
 function esErrorDeDuplicado(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 }
 
-function formatearDecimal(valor: Prisma.Decimal): string {
-  return valor.toFixed(2);
-}
-
-function calcularFaltante(stockActual: Prisma.Decimal, stockDeseado: Prisma.Decimal): Prisma.Decimal {
-  const faltante = stockDeseado.sub(stockActual);
-  return faltante.gt(0) ? faltante : new Prisma.Decimal(0);
+function calcularFaltante(stockActual: number, stockDeseado: number): number {
+  return Math.max(0, stockDeseado - stockActual);
 }
 
 function parsearFechaSoloDia(valor: string): Date {
@@ -309,7 +304,7 @@ export class StockService {
             volumen,
             sku,
             stockDeseado,
-            stockActual: new Prisma.Decimal(0),
+            stockActual: 0,
           },
         });
 
@@ -350,7 +345,7 @@ export class StockService {
 
     if (dto.stockDeseado !== undefined) {
       const stockDeseado = this.validarStockDeseado(dto.stockDeseado);
-      if (!stockDeseado.equals(existente.stockDeseado)) {
+      if (stockDeseado !== existente.stockDeseado) {
         data.stockDeseado = stockDeseado;
         campos.push('stockDeseado');
       }
@@ -430,9 +425,9 @@ export class StockService {
       }
 
       const cantidadFirmada = this.calcularCantidadFirmada(dto.tipo, dto.direccion, cantidad);
-      const nuevoStock = variante.stockActual.add(cantidadFirmada);
+      const nuevoStock = variante.stockActual + cantidadFirmada;
 
-      if (nuevoStock.lt(0)) {
+      if (nuevoStock < 0) {
         throw new ConflictException({
           code: 'STOCK_INSUFICIENTE',
           message: 'El movimiento dejaría el stock en negativo',
@@ -631,9 +626,9 @@ export class StockService {
       color: variante.color,
       volumen: variante.volumen,
       sku: variante.sku,
-      stockActual: formatearDecimal(variante.stockActual),
-      stockDeseado: formatearDecimal(variante.stockDeseado),
-      faltante: formatearDecimal(faltante),
+      stockActual: variante.stockActual,
+      stockDeseado: variante.stockDeseado,
+      faltante,
     };
   }
 
@@ -643,9 +638,9 @@ export class StockService {
       item.categoria,
       item.producto,
       this.formatearVarianteReposicion(item.color, item.volumen),
-      item.stockActual,
-      item.stockDeseado,
-      item.faltante,
+      String(item.stockActual),
+      String(item.stockDeseado),
+      String(item.faltante),
     ]
       .map((valor) => this.escaparCsv(valor))
       .join(',');
@@ -691,7 +686,7 @@ export class StockService {
   }
 
   private tieneFaltante(variante: VariantePersistida): boolean {
-    return variante.stockDeseado.gt(variante.stockActual);
+    return variante.stockDeseado > variante.stockActual;
   }
 
   private normalizarTextoOpcional(valor: string | null | undefined): string | null {
@@ -700,20 +695,19 @@ export class StockService {
     return recortado.length === 0 ? null : recortado;
   }
 
-  private validarStockDeseado(valor: number | undefined): Prisma.Decimal {
+  private validarStockDeseado(valor: number | undefined): number {
     if (valor === undefined) {
-      return new Prisma.Decimal(0);
+      return 0;
     }
 
-    const decimal = new Prisma.Decimal(valor);
-    if (!decimal.isFinite() || decimal.lt(0) || decimal.decimalPlaces() > 2) {
+    if (!Number.isInteger(valor) || valor < 0) {
       throw new UnprocessableEntityException({
         code: 'INVALID_AMOUNT',
-        message: 'El stock deseado debe ser mayor o igual a 0 y tener como máximo 2 decimales',
+        message: 'El stock deseado debe ser un número entero mayor o igual a 0',
       });
     }
 
-    return decimal;
+    return valor;
   }
 
   private mapearProducto(producto: ProductoConVariantes) {
@@ -738,9 +732,9 @@ export class StockService {
       sku: variante.sku,
       color: variante.color,
       volumen: variante.volumen,
-      stockActual: formatearDecimal(variante.stockActual),
-      stockDeseado: formatearDecimal(variante.stockDeseado),
-      faltante: formatearDecimal(faltante),
+      stockActual: variante.stockActual,
+      stockDeseado: variante.stockDeseado,
+      faltante,
       activo: variante.activo,
     };
   }
@@ -754,9 +748,9 @@ export class StockService {
       sku: variante.sku,
       color: variante.color,
       volumen: variante.volumen,
-      stockActual: formatearDecimal(variante.stockActual),
-      stockDeseado: formatearDecimal(variante.stockDeseado),
-      faltante: formatearDecimal(faltante),
+      stockActual: variante.stockActual,
+      stockDeseado: variante.stockDeseado,
+      faltante,
       activo: variante.activo,
       producto: {
         id: variante.producto.id,
@@ -770,7 +764,7 @@ export class StockService {
     id: string;
     varianteId: string;
     tipo: StockMovementType;
-    cantidad: Prisma.Decimal;
+    cantidad: number;
     motivo: StockMovementReason;
     comprobanteId: string | null;
     nota: string | null;
@@ -781,7 +775,7 @@ export class StockService {
       id: movimiento.id,
       varianteId: movimiento.varianteId,
       tipo: movimiento.tipo,
-      cantidad: formatearDecimal(movimiento.cantidad),
+      cantidad: movimiento.cantidad,
       motivo: movimiento.motivo,
       comprobanteId: movimiento.comprobanteId,
       nota: movimiento.nota,
@@ -795,7 +789,7 @@ export class StockService {
       id: movimiento.id,
       varianteId: movimiento.varianteId,
       tipo: movimiento.tipo,
-      cantidad: formatearDecimal(movimiento.cantidad),
+      cantidad: movimiento.cantidad,
       motivo: movimiento.motivo,
       comprobanteId: movimiento.comprobanteId,
       nota: movimiento.nota,
@@ -825,15 +819,14 @@ export class StockService {
     }
   }
 
-  private validarCantidadMovimiento(valor: number): Prisma.Decimal {
-    const cantidad = new Prisma.Decimal(valor);
-    if (!cantidad.isFinite() || cantidad.lte(0) || cantidad.decimalPlaces() > 2) {
+  private validarCantidadMovimiento(valor: number): number {
+    if (!Number.isInteger(valor) || valor <= 0) {
       throw new UnprocessableEntityException({
         code: 'INVALID_AMOUNT',
-        message: 'La cantidad debe ser mayor a 0 y tener como máximo 2 decimales',
+        message: 'La cantidad debe ser un número entero mayor a 0',
       });
     }
-    return cantidad;
+    return valor;
   }
 
   private validarReglasMovimiento(dto: CrearMovimientoStockDto): void {
@@ -859,15 +852,15 @@ export class StockService {
   private calcularCantidadFirmada(
     tipo: StockMovementType,
     direccion: 'SUMA' | 'RESTA' | undefined,
-    cantidad: Prisma.Decimal,
-  ): Prisma.Decimal {
+    cantidad: number,
+  ): number {
     if (tipo === StockMovementType.ENTRADA) {
       return cantidad;
     }
     if (tipo === StockMovementType.SALIDA) {
-      return cantidad.neg();
+      return -cantidad;
     }
-    return direccion === 'RESTA' ? cantidad.neg() : cantidad;
+    return direccion === 'RESTA' ? -cantidad : cantidad;
   }
 
   private construirRangoCreadoEn(

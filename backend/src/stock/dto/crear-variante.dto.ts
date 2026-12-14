@@ -31,7 +31,8 @@ export class CrearVarianteDto {
 
   @ApiPropertyOptional({
     example: 3,
-    description: 'Stock deseado (>= 0, máximo 2 decimales)',
+    type: 'integer',
+    description: 'Stock deseado (entero >= 0)',
   })
   @IsOptional()
   @Type(() => Number)

@@ -14,7 +14,8 @@ export class CrearMovimientoStockDto {
 
   @ApiProperty({
     example: 3,
-    description: 'Cantidad absoluta (> 0, máximo 2 decimales). El servidor aplica el signo según tipo/dirección.',
+    type: 'integer',
+    description: 'Cantidad absoluta (entero > 0). El servidor aplica el signo según tipo/dirección.',
   })
   @Type(() => Number)
   @IsNumber({ allowNaN: false, allowInfinity: false })
