@@ -40,6 +40,7 @@ export type Movimiento = {
   tipo: TipoMovimiento;
   concepto: string;
   importe: string;
+  saldo?: string;
   medioPago: string | null;
   origen: string;
   nota: string | null;
@@ -54,6 +55,7 @@ export type Paginacion = {
   total: number;
   limit: number;
   offset: number;
+  saldoTotal?: string;
 };
 
 export type ListarClientasParams = {
@@ -102,7 +104,8 @@ function toPaginacion(meta: unknown): Paginacion {
     const total = typeof m.total === "number" ? m.total : 0;
     const limit = typeof m.limit === "number" ? m.limit : 20;
     const offset = typeof m.offset === "number" ? m.offset : 0;
-    return { total, limit, offset };
+    const saldoTotal = typeof m.saldoTotal === "string" ? m.saldoTotal : undefined;
+    return { total, limit, offset, saldoTotal };
   }
   return { total: 0, limit: 20, offset: 0 };
 }

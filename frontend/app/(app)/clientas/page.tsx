@@ -313,16 +313,24 @@ export default function ClientasPage() {
               Consultá el saldo de cada clienta y los días desde su último pago.
             </p>
           </div>
-          {isAdmin ? (
-            <button
-              type="button"
-              onClick={() => setDialogOpen(true)}
-              className="inline-flex items-center justify-center gap-2 self-start rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Nueva clienta
-            </button>
-          ) : null}
+          <div className="flex items-center gap-4 self-start">
+            {meta.saldoTotal !== undefined ? (
+              <div className="text-right">
+                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Saldo total</p>
+                <p className="text-lg font-semibold text-slate-900">{formatearMoneda(meta.saldoTotal)}</p>
+              </div>
+            ) : null}
+            {isAdmin ? (
+              <button
+                type="button"
+                onClick={() => setDialogOpen(true)}
+                className="inline-flex items-center justify-center gap-2 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Nueva clienta
+              </button>
+            ) : null}
+          </div>
         </header>
 
         <section className="rounded-lg border border-slate-200 bg-white">

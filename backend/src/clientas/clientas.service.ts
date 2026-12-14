@@ -16,6 +16,9 @@ type ResumenLedger = {
   saldo: Prisma.Decimal;
   ultimoPagoAt: Date | null;
   ultimaCompraAt: Date | null;
+  // Fecha en que empezó la deuda actual (primer movimiento que dejó saldo > 0
+  // después del último saldo <= 0). Null si no hay deuda o no hay movimientos.
+  deudaDesde: Date | null;
 };
 
 type ClientaBase = {
@@ -71,15 +74,21 @@ export class ClientasService {
           const saldo = resumen?.saldo ?? new Prisma.Decimal(0);
           return { clienta, resumen, saldo };
         })
-        .filter((item) => !item.saldo.equals(0))
+        .filter((item) => !item.saldo.equals(0));
+
+      const saldoTotal = filtradas.reduce((acc, item) => acc.add(item.saldo), new Prisma.Decimal(0));
+      const total = filtradas.length;
+      const data = filtradas
+        .slice(dto.offset, dto.offset + dto.limit)
         .map((item) => this.mapearClientaListado(item.clienta, item.resumen));
 
-      const total = filtradas.length;
-      const data = filtradas.slice(dto.offset, dto.offset + dto.limit);
-      return { data, meta: { total, limit: dto.limit, offset: dto.offset } };
+      return {
+        data,
+        meta: { total, limit: dto.limit, offset: dto.offset, saldoTotal: formatearSaldo(saldoTotal) },
+      };
     }
 
-    const [clientas, total] = await this.prisma.$transaction([
+    const [clientas, total, allIds] = await this.prisma.$transaction([
       this.prisma.client.findMany({
         where,
         orderBy: ordenar,
@@ -87,11 +96,20 @@ export class ClientasService {
         take: dto.limit,
       }),
       this.prisma.client.count({ where }),
+      this.prisma.client.findMany({ where, select: { id: true } }),
     ]);
 
-    const resumenes = await this.obtenerResumenes(clientas.map((clienta) => clienta.id));
+    const resumenes = await this.obtenerResumenes(allIds.map((clienta) => clienta.id));
+    const saldoTotal = allIds.reduce((acc, clienta) => {
+      const resumen = resumenes.get(clienta.id);
+      return acc.add(resumen?.saldo ?? new Prisma.Decimal(0));
+    }, new Prisma.Decimal(0));
+
     const data = clientas.map((clienta) => this.mapearClientaListado(clienta, resumenes.get(clienta.id)));
-    return { data, meta: { total, limit: dto.limit, offset: dto.offset } };
+    return {
+      data,
+      meta: { total, limit: dto.limit, offset: dto.offset, saldoTotal: formatearSaldo(saldoTotal) },
+    };
   }
 
   async crear(dto: CrearClientaDto, usuarioId: string) {
@@ -288,7 +306,7 @@ export class ClientasService {
       return resumenes;
     }
 
-    const [grupos, pagos, compras] = await Promise.all([
+    const [grupos, pagos, compras, movimientos] = await Promise.all([
       this.prisma.ledgerEntry.groupBy({
         by: ['clienteId'],
         where: { clienteId: { in: clienteIds } },
@@ -312,6 +330,11 @@ export class ClientasService {
         },
         _max: { fecha: true },
       }),
+      this.prisma.ledgerEntry.findMany({
+        where: { clienteId: { in: clienteIds } },
+        select: { clienteId: true, fecha: true, creadoEn: true, importe: true },
+        orderBy: [{ fecha: 'asc' }, { creadoEn: 'asc' }],
+      }),
     ]);
 
     const ultimosPagos = new Map<string, Date | null>();
@@ -324,11 +347,28 @@ export class ClientasService {
       ultimasCompras.set(compra.clienteId, compra._max.fecha ?? null);
     }
 
+    const deudaDesdePorCliente = new Map<string, Date | null>();
+    const running = new Map<string, number>();
+    for (const mov of movimientos) {
+      const previo = running.get(mov.clienteId) ?? 0;
+      const actual = previo + Number(mov.importe);
+      running.set(mov.clienteId, actual);
+      // La deuda actual empieza cuando el saldo pasa de <= 0 a > 0.
+      if (previo <= 0 && actual > 0) {
+        deudaDesdePorCliente.set(mov.clienteId, mov.fecha);
+      } else if (actual <= 0) {
+        deudaDesdePorCliente.set(mov.clienteId, null);
+      }
+    }
+
     for (const grupo of grupos) {
+      const saldo = grupo._sum.importe ?? new Prisma.Decimal(0);
+      const deudaDesde = saldo.gt(0) ? (deudaDesdePorCliente.get(grupo.clienteId) ?? null) : null;
       resumenes.set(grupo.clienteId, {
-        saldo: grupo._sum.importe ?? new Prisma.Decimal(0),
+        saldo,
         ultimoPagoAt: ultimosPagos.get(grupo.clienteId) ?? null,
         ultimaCompraAt: ultimasCompras.get(grupo.clienteId) ?? null,
+        deudaDesde,
       });
     }
 
@@ -340,15 +380,18 @@ export class ClientasService {
     const ultimaCompraAt = resumen?.ultimaCompraAt ?? null;
     const diasSinPago = ultimoPagoAt ? diasDesde(ultimoPagoAt) : null;
     const diasDesdeUltimaCompra = ultimaCompraAt ? diasDesde(ultimaCompraAt) : null;
-    // Con pagos se mide desde el último pago; sin pagos, desde la última compra.
-    const diasReferencia = diasSinPago ?? diasDesdeUltimaCompra;
+    // La mora se mide desde que empezó la deuda actual (último cruce a saldo > 0
+    // después de quedar en <= 0). Si no hay ese punto pero hay deuda, se usa la
+    // última compra como referencia.
+    const deudaDesde = resumen?.deudaDesde ?? null;
+    const diasDeuda = deudaDesde ? diasDesde(deudaDesde) : (diasDesdeUltimaCompra ?? diasSinPago);
 
     return {
       ultimoPagoAt: ultimoPagoAt ? formatearFecha(ultimoPagoAt) : null,
       ultimaCompraAt: ultimaCompraAt ? formatearFecha(ultimaCompraAt) : null,
       diasSinPago,
       diasDesdeUltimaCompra,
-      pagoVencido: saldo.gt(0) && diasReferencia !== null && diasReferencia > 30,
+      pagoVencido: saldo.gt(0) && diasDeuda !== null && diasDeuda > 30,
     };
   }
 

@@ -56,7 +56,7 @@ function esErrorUnico(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 }
 
-function mapearMovimiento(movimiento: MovimientoConContraasiento) {
+function mapearMovimiento(movimiento: MovimientoConContraasiento, saldo?: Prisma.Decimal) {
   return {
     id: movimiento.id,
     clienteId: movimiento.clienteId,
@@ -64,6 +64,7 @@ function mapearMovimiento(movimiento: MovimientoConContraasiento) {
     tipo: movimiento.tipo,
     concepto: movimiento.concepto,
     importe: movimiento.importe.toFixed(2),
+    ...(saldo !== undefined ? { saldo: saldo.toFixed(2) } : {}),
     medioPago: movimiento.medioPago,
     origen: movimiento.origen,
     nota: movimiento.nota,
@@ -83,19 +84,27 @@ export class MovimientosService {
     await this.asegurarClientaExiste(clienteId);
 
     const where: Prisma.LedgerEntryWhereInput = { clienteId };
-    const [movimientos, total] = await this.prisma.$transaction([
+    const [movimientosAsc, total] = await this.prisma.$transaction([
       this.prisma.ledgerEntry.findMany({
         where,
-        orderBy: [{ fecha: 'desc' }, { creadoEn: 'desc' }],
-        skip: dto.offset,
-        take: dto.limit,
+        orderBy: [{ fecha: 'asc' }, { creadoEn: 'asc' }],
         include: { contraasiento: { select: { id: true } } },
       }),
       this.prisma.ledgerEntry.count({ where }),
     ]);
 
+    // Saldo corrido en orden cronológico (como en la planilla).
+    let running = new Prisma.Decimal(0);
+    const conSaldo = movimientosAsc.map((movimiento) => {
+      running = running.add(movimiento.importe);
+      return { movimiento, saldo: running };
+    });
+
+    // Se devuelve en orden desc (más reciente primero) para la UI.
+    const pagina = conSaldo.reverse().slice(dto.offset, dto.offset + dto.limit);
+
     return {
-      data: movimientos.map((movimiento) => mapearMovimiento(movimiento)),
+      data: pagina.map(({ movimiento, saldo }) => mapearMovimiento(movimiento, saldo)),
       meta: { total, limit: dto.limit, offset: dto.offset },
     };
   }

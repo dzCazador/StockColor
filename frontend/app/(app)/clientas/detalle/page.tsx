@@ -571,6 +571,7 @@ function ClientaDetalleContent() {
                       <th scope="col" className="px-4 py-3 font-semibold text-slate-700">Tipo</th>
                       <th scope="col" className="px-4 py-3 font-semibold text-slate-700">Concepto</th>
                       <th scope="col" className="px-4 py-3 font-semibold text-slate-700">Importe</th>
+                      <th scope="col" className="px-4 py-3 font-semibold text-slate-700">Saldo</th>
                       <th scope="col" className="px-4 py-3 font-semibold text-slate-700">Medio de pago</th>
                       <th scope="col" className="px-4 py-3 font-semibold text-slate-700">Estado</th>
                       {isAdmin ? (
@@ -591,6 +592,9 @@ function ClientaDetalleContent() {
                           </td>
                           <td className={`whitespace-nowrap px-4 py-3 ${claseImporte(mov)}`}>
                             {formatearMoneda(mov.importe)}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3 text-slate-700">
+                            {mov.saldo !== undefined ? formatearMoneda(mov.saldo) : "—"}
                           </td>
                           <td className="px-4 py-3 text-slate-700">{mov.medioPago ?? "—"}</td>
                           <td className="px-4 py-3 text-slate-700">{estadoMovimiento(mov)}</td>
