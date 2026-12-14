@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Dialog } from "radix-ui";
-import { AlertTriangle, ArrowLeft, Plus, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Plus, Printer, X } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError } from "../../../services/api";
 import {
@@ -23,6 +23,15 @@ const LIMITE_MOVIMIENTOS = 20;
 
 function parseId(value: string | null): string | null {
   return esIdValido(value) ? value.trim() : null;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function rangoTexto(meta: Paginacion, cantidad: number): string {
@@ -407,6 +416,75 @@ function ClientaDetalleContent() {
     );
   }
 
+  async function handleImprimirCuenta(): Promise<void> {
+    if (!clienta) return;
+    let todos: Movimiento[] = [];
+    try {
+      let offsetMov = 0;
+      const limite = 100;
+      for (;;) {
+        const res = await listarMovimientos(clienta.id, { limit: limite, offset: offsetMov });
+        todos = todos.concat(res.data);
+        if (todos.length >= res.meta.total || res.data.length === 0) break;
+        offsetMov += res.data.length;
+      }
+    } catch {
+      toast.error("No se pudo cargar la cuenta corriente para imprimir.");
+      return;
+    }
+    const filas = todos
+      .map((mov) => {
+        const importe = formatearMoneda(mov.importe);
+        const saldo = mov.saldo !== undefined ? formatearMoneda(mov.saldo) : "—";
+        return `<tr>
+          <td>${formatearFecha(mov.fecha)}</td>
+          <td>${mov.tipo}</td>
+          <td>${escapeHtml(mov.concepto)}</td>
+          <td style="text-align:right">${importe}</td>
+          <td style="text-align:right">${saldo}</td>
+        </tr>`;
+      })
+      .join("");
+
+    const html = `<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Cuenta corriente - ${escapeHtml(clienta.nombre)}</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 24px; color: #111; }
+    h1 { font-size: 20px; margin: 0 0 8px; }
+    p { margin: 4px 0; }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 13px; }
+    th, td { border-bottom: 1px solid #ddd; padding: 6px 4px; text-align: left; }
+    th { background: #f5f5f5; }
+    .total { margin-top: 16px; font-size: 16px; font-weight: bold; }
+    @media print { body { margin: 10mm; } }
+  </style>
+</head>
+<body>
+  <h1>Cuenta corriente</h1>
+  <p><strong>Clienta:</strong> ${escapeHtml(clienta.nombre)}${clienta.alias ? ` (${escapeHtml(clienta.alias)})` : ""}</p>
+  <p><strong>Fecha:</strong> ${new Date().toLocaleDateString("es-AR")}</p>
+  <p class="total">Saldo: ${formatearMoneda(clienta.saldo)}</p>
+  <table>
+    <thead><tr><th>Fecha</th><th>Tipo</th><th>Concepto</th><th style="text-align:right">Importe</th><th style="text-align:right">Saldo</th></tr></thead>
+    <tbody>${filas || '<tr><td colspan="5">Sin movimientos</td></tr>'}</tbody>
+  </table>
+  <script>window.onload = () => window.print();</script>
+</body>
+</html>`;
+
+    const ventana = window.open("", "_blank");
+    if (!ventana) {
+      toast.error("No se pudo abrir la ventana de impresión.");
+      return;
+    }
+    ventana.document.open();
+    ventana.document.write(html);
+    ventana.document.close();
+  }
+
   const saldoAFavor = clienta ? esSaldoAFavor(clienta.saldo) : false;
   const debe = clienta ? Number(clienta.saldo) > 0 : false;
   const sinPago = clienta ? debe && !clienta.ultimoPagoAt && Boolean(clienta.ultimaCompraAt) : false;
@@ -459,8 +537,18 @@ function ClientaDetalleContent() {
               </div>
             </div>
 
-            {isAdmin && clienta ? (
-              <div className="flex items-center gap-2 self-start">
+            <div className="flex items-center gap-2 self-start">
+              {clienta ? (
+                <button
+                  type="button"
+                  onClick={() => void handleImprimirCuenta()}
+                  className="inline-flex items-center justify-center gap-2 rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2"
+                >
+                  <Printer className="h-4 w-4" aria-hidden="true" />
+                  Imprimir
+                </button>
+              ) : null}
+              {isAdmin && clienta ? (
                 <Link
                   href={`/comprobantes/nuevo?clienteId=${clienta.id}`}
                   className="inline-flex items-center justify-center gap-2 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2"
@@ -468,14 +556,16 @@ function ClientaDetalleContent() {
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   Nuevo remito
                 </Link>
+              ) : null}
+              {isAdmin && clienta ? (
                 <Link
                   href={`/movimientos/nuevo?clienteId=${clienta.id}`}
                   className="inline-flex items-center justify-center gap-2 rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2"
                 >
                   Pago / ajuste
                 </Link>
-              </div>
-            ) : null}
+              ) : null}
+            </div>
           </div>
         </header>
 
