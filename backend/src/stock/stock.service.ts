@@ -446,12 +446,7 @@ export class StockService {
       const cantidadFirmada = this.calcularCantidadFirmada(dto.tipo, dto.direccion, cantidad);
       const nuevoStock = variante.stockActual + cantidadFirmada;
 
-      if (nuevoStock < 0) {
-        throw new ConflictException({
-          code: 'STOCK_INSUFICIENTE',
-          message: 'El movimiento dejaría el stock en negativo',
-        });
-      }
+      // Stock negativo permitido (decisión #20 actualizada).
 
       const movimiento = await tx.stockMovement.create({
         data: {

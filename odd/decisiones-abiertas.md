@@ -24,7 +24,7 @@ Cada punto tiene un **default** que la spec ya usa. Si no se indica lo contrario
 | 18 | `stockDeseado` como objetivo de reposición | Se guarda por variante; faltante = `max(0, stockDeseado - stockActual)` | Calcular objetivo manualmente fuera del sistema | T-08 |
 | 19 | Descuento automático de stock por venta | Si el ítem de comprobante tiene `varianteId`, genera salida de stock transaccional | Descuento manual separado | T-08 |
 | 23 | Forma de carga de compra | **Resuelta por usuario (2026-12-14)**: toda compra se carga como remito de productos (líneas con producto/variante + cantidad + precio), no como monto suelto. Al confirmar genera comprobante y movimiento `COMPRA` en el ledger; si el ítem tiene `varianteId`, descuenta stock. | Mantener carga rápida solo-monto | Feature comprobantes |
-| 20 | Stock negativo | Bloqueado. Salida/ajuste que deja stock < 0 falla con `STOCK_INSUFICIENTE` | Permitir negativo y avisar | T-08 |
+| 20 | Stock negativo | **Resuelta por usuario (2026-12-14)**: permitido. El stock puede quedar en negativo (remitos y movimientos manuales no se bloquean). | Bloquear con `STOCK_INSUFICIENTE`; permitir negativo y avisar | T-08 |
 | 21 | Seed del catálogo Framesi | Cargar desde `doc/FRAMCOLOR GLAMOUR  2026.pdf` (86 tonos) + 5 volúmenes de oxidante | Carga manual completa desde UI | T-08 |
 | 22 | Tonos no usados | Se desactivan (`activo=false`), no se borran | Borrado físico | T-08 |
 
@@ -42,7 +42,7 @@ Cada punto tiene un **default** que la spec ya usa. Si no se indica lo contrario
 - **Sin impresión**: export CSV.
 - **Sin Docker/CI/Vercel** en v1.
 - **Datos reales**: `doc/` ignorado por git.
-- **Stock**: por variante (color/volumen), con `stockDeseado`, descuento por venta y bloqueo de stock negativo.
+- **Stock**: por variante (color/volumen), con `stockDeseado`, descuento por venta; stock negativo permitido (decisión #20).
 - **Compra**: siempre como remito de productos (líneas producto/variante + cantidad + precio) que genera comprobante + movimiento de ledger (decisión #23, 2026-12-14).
 
 ## Pendiente

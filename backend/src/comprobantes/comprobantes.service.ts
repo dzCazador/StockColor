@@ -117,9 +117,7 @@ export class ComprobantesService {
       for (const linea of lineas) {
         const actual = await tx.productVariant.findUnique({ where: { id: linea.varianteId }, select: { stockActual: true } });
         if (!actual) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Variante no encontrada' });
-        if (actual.stockActual - linea.cantidadEntera < 0) {
-          throw new ConflictException({ code: 'STOCK_INSUFICIENTE', message: 'El movimiento dejaría el stock en negativo' });
-        }
+        // Stock negativo permitido (decisión #20 actualizada).
       }
 
       const receipt = await tx.receipt.create({
@@ -158,14 +156,10 @@ export class ComprobantesService {
       });
 
       for (const linea of lineas) {
-        const stock = await tx.productVariant.update({
+        await tx.productVariant.update({
           where: { id: linea.varianteId },
           data: { stockActual: { decrement: linea.cantidadEntera } },
-          select: { stockActual: true },
         });
-        if (stock.stockActual < 0) {
-          throw new ConflictException({ code: 'STOCK_INSUFICIENTE', message: 'El movimiento dejaría el stock en negativo' });
-        }
         await tx.stockMovement.create({
           data: {
             varianteId: linea.varianteId,
