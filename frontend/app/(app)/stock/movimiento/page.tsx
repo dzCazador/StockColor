@@ -33,12 +33,12 @@ type FieldErrors = {
 };
 
 function calcularStockResultante(
-  stockActual: string,
+  stockActual: number,
   tipo: TipoMovimientoStock,
   cantidad: number,
   direccion: DireccionAjusteStock | "",
 ): number | null {
-  const actual = Number(stockActual);
+  const actual = stockActual;
   if (!Number.isFinite(actual) || !Number.isFinite(cantidad)) return null;
   if (tipo === "ENTRADA") return actual + cantidad;
   if (tipo === "SALIDA") return actual - cantidad;
@@ -100,9 +100,9 @@ function StockMovimientoContent() {
   const cantidadNumero = useMemo(() => {
     const texto = cantidad.trim();
     if (!texto) return null;
-    if (!/^\d+(\.\d{1,2})?$/.test(texto)) return null;
+    if (!/^\d+$/.test(texto)) return null;
     const numero = Number(texto);
-    if (!Number.isFinite(numero) || numero <= 0) return null;
+    if (!Number.isSafeInteger(numero) || numero <= 0) return null;
     return numero;
   }, [cantidad]);
 
@@ -129,12 +129,12 @@ function StockMovimientoContent() {
     const texto = cantidad.trim();
     if (!texto) {
       errors.cantidad = "La cantidad es obligatoria.";
-    } else if (!/^\d+(\.\d{1,2})?$/.test(texto)) {
-      errors.cantidad = "Ingresá una cantidad válida con hasta 2 decimales.";
+    } else if (!/^\d+$/.test(texto)) {
+      errors.cantidad = "Ingresá una cantidad entera mayor a 0.";
     } else {
       const numero = Number(texto);
-      if (!Number.isFinite(numero) || numero <= 0) {
-        errors.cantidad = "La cantidad debe ser mayor a 0.";
+      if (!Number.isSafeInteger(numero) || numero <= 0) {
+        errors.cantidad = "La cantidad debe ser un entero mayor a 0.";
       }
     }
     if (tipo === "AJUSTE" && direccion === "") {
@@ -286,7 +286,7 @@ function StockMovimientoContent() {
             </div>
             <div className="rounded-lg border border-slate-200 bg-white p-5">
               <p className="text-sm font-medium text-slate-600">Faltante</p>
-              <p className={`mt-2 text-2xl font-semibold ${Number(variante.faltante) > 0 ? "text-amber-700" : "text-slate-900"}`}>
+              <p className={`mt-2 text-2xl font-semibold ${variante.faltante > 0 ? "text-amber-700" : "text-slate-900"}`}>
                 {formatearCantidad(variante.faltante)}
               </p>
             </div>
@@ -332,13 +332,13 @@ function StockMovimientoContent() {
                 <input
                   id="sm-cantidad"
                   type="number"
-                  min="0.01"
-                  step="0.01"
-                  inputMode="decimal"
+                  min="1"
+                  step={1}
+                  inputMode="numeric"
                   value={cantidad}
                   onChange={(e) => setCantidad(e.target.value)}
                   className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-400"
-                  placeholder="0,00"
+                  placeholder="0"
                   aria-invalid={fieldErrors.cantidad ? "true" : "false"}
                 />
                 {fieldErrors.cantidad ? <p className="mt-1 text-sm text-red-600">{fieldErrors.cantidad}</p> : null}

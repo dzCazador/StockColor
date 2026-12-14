@@ -6,7 +6,7 @@ import { Dialog } from "radix-ui";
 import { ArrowUpDown, PackagePlus, Plus, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError } from "../../services/api";
-import { formatearCantidad } from "../../services/format";
+import { formatearCantidad, formatearMoneda } from "../../services/format";
 import {
   actualizarVariante,
   CATEGORIAS_PRODUCTO,
@@ -49,12 +49,21 @@ function rangoTexto(meta: Paginacion, cantidad: number): string {
   return `Mostrando ${desde}–${hasta} de ${meta.total}`;
 }
 
-function aNumeroPositivo(valor: string): number | null {
+function aEnteroNoNegativo(valor: string): number | null {
+  const texto = valor.trim();
+  if (!texto) return null;
+  if (!/^\d+$/.test(texto)) return null;
+  const numero = Number(texto);
+  if (!Number.isSafeInteger(numero) || numero < 0) return null;
+  return numero;
+}
+
+function aPrecio(valor: string): number | null {
   const texto = valor.trim();
   if (!texto) return null;
   if (!/^\d+(\.\d{1,2})?$/.test(texto)) return null;
   const numero = Number(texto);
-  if (!Number.isFinite(numero) || numero < 0) return null;
+  if (!Number.isFinite(numero) || numero <= 0) return null;
   return numero;
 }
 
@@ -68,14 +77,16 @@ function NuevoProductoDialog({ open, onOpenChange, onCreated }: NuevoProductoDia
   const [nombre, setNombre] = useState("");
   const [marca, setMarca] = useState("");
   const [categoria, setCategoria] = useState<CategoriaProducto | "">("");
+  const [precio, setPrecio] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<{ nombre?: string; categoria?: string }>({});
+  const [fieldErrors, setFieldErrors] = useState<{ nombre?: string; categoria?: string; precio?: string }>({});
 
   function reset(): void {
     setNombre("");
     setMarca("");
     setCategoria("");
+    setPrecio("");
     setError(null);
     setFieldErrors({});
   }
@@ -89,11 +100,14 @@ function NuevoProductoDialog({ open, onOpenChange, onCreated }: NuevoProductoDia
     event.preventDefault();
     const nombreLimpio = nombre.trim();
     const marcaLimpia = marca.trim();
-    const nextErrors: { nombre?: string; categoria?: string } = {};
+    const nextErrors: { nombre?: string; categoria?: string; precio?: string } = {};
+    const precioNumero = aPrecio(precio);
     if (!nombreLimpio) nextErrors.nombre = "El nombre es obligatorio.";
     if (!categoria) nextErrors.categoria = "Seleccioná una categoría.";
+    if (!precio.trim()) nextErrors.precio = "El precio es obligatorio.";
+    else if (precioNumero === null) nextErrors.precio = "Ingresá un precio mayor a 0 con hasta 2 decimales.";
     setFieldErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0 || !categoria) return;
+    if (Object.keys(nextErrors).length > 0 || !categoria || precioNumero === null) return;
 
     setSaving(true);
     setError(null);
@@ -101,6 +115,7 @@ function NuevoProductoDialog({ open, onOpenChange, onCreated }: NuevoProductoDia
       await crearProducto({
         nombre: nombreLimpio,
         categoria,
+        precio: precioNumero,
         ...(marcaLimpia ? { marca: marcaLimpia } : {}),
       });
       toast.success("Producto creado.");
@@ -197,6 +212,24 @@ function NuevoProductoDialog({ open, onOpenChange, onCreated }: NuevoProductoDia
               {fieldErrors.categoria ? <p className="mt-1 text-sm text-red-600">{fieldErrors.categoria}</p> : null}
             </div>
 
+            <div>
+              <label htmlFor="producto-precio" className="block text-sm font-medium text-slate-700">
+                Precio <span className="text-red-600">*</span>
+              </label>
+              <input
+                id="producto-precio"
+                type="number"
+                step="0.01"
+                min="0.01"
+                value={precio}
+                onChange={(e) => setPrecio(e.target.value)}
+                className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-400"
+                placeholder="Ej: 9400"
+                aria-invalid={fieldErrors.precio ? "true" : "false"}
+              />
+              {fieldErrors.precio ? <p className="mt-1 text-sm text-red-600">{fieldErrors.precio}</p> : null}
+            </div>
+
             <div className="mt-6 flex justify-end gap-3">
               <Dialog.Close asChild>
                 <button
@@ -263,7 +296,7 @@ function NuevaVarianteDialog({ open, onOpenChange, producto, onCreated }: NuevaV
     const nextErrors: { color?: string; volumen?: string; stockDeseado?: string } = {};
     const colorLimpio = color.trim();
     const volumenNumero = volumen.trim() ? Number(volumen.trim()) : null;
-    const stockDeseadoNumero = aNumeroPositivo(stockDeseado);
+    const stockDeseadoNumero = aEnteroNoNegativo(stockDeseado);
 
     if (modo === "COLOR" && !colorLimpio) {
       nextErrors.color = "El color es obligatorio.";
@@ -275,7 +308,7 @@ function NuevaVarianteDialog({ open, onOpenChange, producto, onCreated }: NuevaV
       }
     }
     if (stockDeseadoNumero === null) {
-      nextErrors.stockDeseado = "Ingresá un stock deseado válido (0 o más, hasta 2 decimales).";
+      nextErrors.stockDeseado = "Ingresá un stock deseado entero mayor o igual a 0.";
     }
 
     setFieldErrors(nextErrors);
@@ -414,7 +447,7 @@ function NuevaVarianteDialog({ open, onOpenChange, producto, onCreated }: NuevaV
                 id="variante-stock-deseado"
                 type="number"
                 min="0"
-                step="0.01"
+                step={1}
                 value={stockDeseado}
                 onChange={(e) => setStockDeseado(e.target.value)}
                 className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-400"
@@ -457,7 +490,7 @@ type EditarVarianteDialogProps = {
 };
 
 function EditarVarianteDialog({ open, onOpenChange, producto, variante, onSaved }: EditarVarianteDialogProps) {
-  const [stockDeseado, setStockDeseado] = useState(variante?.stockDeseado ?? "0");
+  const [stockDeseado, setStockDeseado] = useState(String(variante?.stockDeseado ?? 0));
   const [sku, setSku] = useState(variante?.sku ?? "");
   const [activo, setActivo] = useState(variante?.activo ?? true);
   const [saving, setSaving] = useState(false);
@@ -476,10 +509,10 @@ function EditarVarianteDialog({ open, onOpenChange, producto, variante, onSaved 
     event.preventDefault();
     if (!variante) return;
 
-    const stockDeseadoNumero = aNumeroPositivo(stockDeseado);
+    const stockDeseadoNumero = aEnteroNoNegativo(stockDeseado);
     const nextErrors: { stockDeseado?: string } = {};
     if (stockDeseadoNumero === null) {
-      nextErrors.stockDeseado = "Ingresá un stock deseado válido (0 o más, hasta 2 decimales).";
+      nextErrors.stockDeseado = "Ingresá un stock deseado entero mayor o igual a 0.";
     }
     setFieldErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0 || stockDeseadoNumero === null) return;
@@ -544,7 +577,7 @@ function EditarVarianteDialog({ open, onOpenChange, producto, variante, onSaved 
                 id="editar-stock-deseado"
                 type="number"
                 min="0"
-                step="0.01"
+                step={1}
                 value={stockDeseado}
                 onChange={(e) => setStockDeseado(e.target.value)}
                 className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-400"
@@ -852,6 +885,7 @@ export default function StockPage() {
                     <tr>
                       <th scope="col" className="px-4 py-3 font-semibold text-slate-700">Producto</th>
                       <th scope="col" className="px-4 py-3 font-semibold text-slate-700">Marca</th>
+                      <th scope="col" className="px-4 py-3 font-semibold text-slate-700">Precio</th>
                       <th scope="col" className="px-4 py-3 font-semibold text-slate-700">Variante</th>
                       <th scope="col" className="px-4 py-3 font-semibold text-slate-700">SKU</th>
                       <th scope="col" className="px-4 py-3 font-semibold text-slate-700">Stock actual</th>
@@ -863,8 +897,7 @@ export default function StockPage() {
                   </thead>
                   <tbody className="divide-y divide-slate-200 bg-white">
                     {filas.map(({ producto, variante }) => {
-                      const faltanteNumero = Number(variante.faltante);
-                      const hayFaltante = Number.isFinite(faltanteNumero) && faltanteNumero > 0;
+                      const hayFaltante = variante.faltante > 0;
                       return (
                         <tr key={variante.id} className="hover:bg-slate-50">
                           <td className="px-4 py-3 text-slate-900">
@@ -872,6 +905,7 @@ export default function StockPage() {
                             <div className="text-xs text-slate-500">{etiquetaCategoria(producto.categoria)}</div>
                           </td>
                           <td className="px-4 py-3 text-slate-700">{producto.marca ?? "—"}</td>
+                          <td className="whitespace-nowrap px-4 py-3 text-slate-700">{formatearMoneda(producto.precio)}</td>
                           <td className="px-4 py-3 text-slate-700">{etiquetaVariante(variante)}</td>
                           <td className="px-4 py-3 text-slate-700">{variante.sku ?? "—"}</td>
                           <td className="px-4 py-3 text-slate-900">{formatearCantidad(variante.stockActual)}</td>

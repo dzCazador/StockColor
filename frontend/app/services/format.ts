@@ -37,6 +37,6 @@ export function formatearCantidad(valor: string | number): string {
     return String(valor);
   }
   return new Intl.NumberFormat("es-AR", {
-    maximumFractionDigits: 2,
+    maximumFractionDigits: 0,
   }).format(monto);
 }

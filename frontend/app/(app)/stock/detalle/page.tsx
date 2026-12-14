@@ -8,7 +8,7 @@ import { ArrowLeft, PackagePlus, Pencil, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError } from "../../../services/api";
 import { esIdValido } from "../../../services/clientas";
-import { formatearCantidad } from "../../../services/format";
+import { formatearCantidad, formatearMoneda } from "../../../services/format";
 import {
   actualizarProducto,
   actualizarVariante,
@@ -40,21 +40,35 @@ function rangoTexto(meta: Paginacion, cantidad: number): string {
   return `Mostrando ${desde}–${hasta} de ${meta.total}`;
 }
 
-function aNumeroPositivo(valor: string): number | null {
+function aEnteroNoNegativo(valor: string): number | null {
+  const texto = valor.trim();
+  if (!texto) return null;
+  if (!/^\d+$/.test(texto)) return null;
+  const numero = Number(texto);
+  if (!Number.isSafeInteger(numero) || numero < 0) return null;
+  return numero;
+}
+
+function aPrecio(valor: string): number | null {
   const texto = valor.trim();
   if (!texto) return null;
   if (!/^\d+(\.\d{1,2})?$/.test(texto)) return null;
   const numero = Number(texto);
-  if (!Number.isFinite(numero) || numero < 0) return null;
+  if (!Number.isFinite(numero) || numero <= 0) return null;
   return numero;
 }
 
-function signoCantidad(cantidad: string): string {
-  const numero = Number(cantidad);
-  if (!Number.isFinite(numero)) return formatearCantidad(cantidad);
-  const texto = formatearCantidad(Math.abs(numero));
-  if (numero > 0) return `+${texto}`;
-  if (numero < 0) return `-${texto}`;
+function precioParaInput(precio: string): string {
+  const numero = Number(precio);
+  if (!Number.isFinite(numero) || numero <= 0) return "";
+  return String(numero);
+}
+
+function signoCantidad(cantidad: number): string {
+  if (!Number.isFinite(cantidad)) return formatearCantidad(cantidad);
+  const texto = formatearCantidad(Math.abs(cantidad));
+  if (cantidad > 0) return `+${texto}`;
+  if (cantidad < 0) return `-${texto}`;
   return texto;
 }
 
@@ -111,13 +125,13 @@ function NuevaVarianteDialog({ open, onOpenChange, producto, onCreated }: NuevaV
     const nextErrors: { color?: string; volumen?: string; stockDeseado?: string } = {};
     const colorLimpio = color.trim();
     const volumenNumero = volumen.trim() ? Number(volumen.trim()) : null;
-    const stockDeseadoNumero = aNumeroPositivo(stockDeseado);
+    const stockDeseadoNumero = aEnteroNoNegativo(stockDeseado);
     if (modo === "COLOR" && !colorLimpio) nextErrors.color = "El color es obligatorio.";
     if (modo === "VOLUMEN") {
       if (!volumen.trim()) nextErrors.volumen = "El volumen es obligatorio.";
       else if (volumenNumero === null || !Number.isFinite(volumenNumero) || volumenNumero <= 0) nextErrors.volumen = "Ingresá un volumen mayor a 0.";
     }
-    if (stockDeseadoNumero === null) nextErrors.stockDeseado = "Ingresá un stock deseado válido (0 o más, hasta 2 decimales).";
+    if (stockDeseadoNumero === null) nextErrors.stockDeseado = "Ingresá un stock deseado entero mayor o igual a 0.";
     setFieldErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0 || stockDeseadoNumero === null) return;
 
@@ -199,7 +213,7 @@ function NuevaVarianteDialog({ open, onOpenChange, producto, onCreated }: NuevaV
             </div>
             <div>
               <label htmlFor="dv-stock-deseado" className="block text-sm font-medium text-slate-700">Stock deseado</label>
-              <input id="dv-stock-deseado" type="number" min="0" step="0.01" value={stockDeseado} onChange={(e) => setStockDeseado(e.target.value)} className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-400" />
+              <input id="dv-stock-deseado" type="number" min="0" step={1} value={stockDeseado} onChange={(e) => setStockDeseado(e.target.value)} className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-400" />
               {fieldErrors.stockDeseado ? <p className="mt-1 text-sm text-red-600">{fieldErrors.stockDeseado}</p> : null}
               <p className="mt-1 text-xs text-slate-500">El stock actual inicial es 0. Cargá el stock real con un movimiento de entrada.</p>
             </div>
@@ -226,7 +240,7 @@ type EditarVarianteDialogProps = {
 };
 
 function EditarVarianteDialog({ open, onOpenChange, variante, onSaved }: EditarVarianteDialogProps) {
-  const [stockDeseado, setStockDeseado] = useState(variante?.stockDeseado ?? "0");
+  const [stockDeseado, setStockDeseado] = useState(String(variante?.stockDeseado ?? 0));
   const [sku, setSku] = useState(variante?.sku ?? "");
   const [activo, setActivo] = useState(variante?.activo ?? true);
   const [saving, setSaving] = useState(false);
@@ -236,9 +250,9 @@ function EditarVarianteDialog({ open, onOpenChange, variante, onSaved }: EditarV
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (!variante) return;
-    const stockDeseadoNumero = aNumeroPositivo(stockDeseado);
+    const stockDeseadoNumero = aEnteroNoNegativo(stockDeseado);
     const nextErrors: { stockDeseado?: string } = {};
-    if (stockDeseadoNumero === null) nextErrors.stockDeseado = "Ingresá un stock deseado válido (0 o más, hasta 2 decimales).";
+    if (stockDeseadoNumero === null) nextErrors.stockDeseado = "Ingresá un stock deseado entero mayor o igual a 0.";
     setFieldErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0 || stockDeseadoNumero === null) return;
 
@@ -283,7 +297,7 @@ function EditarVarianteDialog({ open, onOpenChange, variante, onSaved }: EditarV
             </div>
             <div>
               <label htmlFor="ev-stock-deseado" className="block text-sm font-medium text-slate-700">Stock deseado</label>
-              <input id="ev-stock-deseado" type="number" min="0" step="0.01" value={stockDeseado} onChange={(e) => setStockDeseado(e.target.value)} className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-400" />
+              <input id="ev-stock-deseado" type="number" min="0" step={1} value={stockDeseado} onChange={(e) => setStockDeseado(e.target.value)} className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-400" />
               {fieldErrors.stockDeseado ? <p className="mt-1 text-sm text-red-600">{fieldErrors.stockDeseado}</p> : null}
             </div>
             <div>
@@ -323,9 +337,11 @@ function StockDetalleContent() {
   const [nombre, setNombre] = useState("");
   const [marca, setMarca] = useState("");
   const [categoria, setCategoria] = useState<CategoriaProducto>("OTRO");
+  const [precio, setPrecio] = useState("");
   const [activoProducto, setActivoProducto] = useState(true);
   const [guardandoProducto, setGuardandoProducto] = useState(false);
   const [errorProducto, setErrorProducto] = useState<string | null>(null);
+  const [errorPrecio, setErrorPrecio] = useState<string | null>(null);
 
   const [nuevaVarianteOpen, setNuevaVarianteOpen] = useState(false);
   const [varianteAEditar, setVarianteAEditar] = useState<Variante | null>(null);
@@ -353,8 +369,10 @@ function StockDetalleContent() {
         setNombre(data.nombre);
         setMarca(data.marca ?? "");
         setCategoria(data.categoria);
+        setPrecio(precioParaInput(data.precio));
         setActivoProducto(data.activo);
         setError(null);
+        setErrorPrecio(null);
         setNotFound(false);
         setVarianteSeleccionadaId((prev) => {
           if (prev && data.variantes.some((v) => v.id === prev)) return prev;
@@ -417,18 +435,29 @@ function StockDetalleContent() {
     event.preventDefault();
     if (!producto) return;
     const nombreLimpio = nombre.trim();
+    const precioNumero = aPrecio(precio);
     if (!nombreLimpio) {
       setErrorProducto("El nombre es obligatorio.");
       return;
     }
+    if (!precio.trim()) {
+      setErrorPrecio("El precio es obligatorio.");
+      return;
+    }
+    if (precioNumero === null) {
+      setErrorPrecio("Ingresá un precio mayor a 0 con hasta 2 decimales.");
+      return;
+    }
     setGuardandoProducto(true);
     setErrorProducto(null);
+    setErrorPrecio(null);
     try {
       const actualizado = await actualizarProducto(producto.id, {
         nombre: nombreLimpio,
         marca: marca.trim() ? marca.trim() : null,
         categoria,
         activo: activoProducto,
+        precio: precioNumero,
       });
       setProducto(actualizado);
       setEditandoProducto(false);
@@ -531,6 +560,7 @@ function StockDetalleContent() {
               <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
                 <span>Marca: {producto?.marca || "—"}</span>
                 <span>Categoría: {producto ? etiquetaCategoria(producto.categoria) : "—"}</span>
+                <span>Precio: {producto ? formatearMoneda(producto.precio) : "—"}</span>
               </div>
             </div>
 
@@ -541,8 +571,10 @@ function StockDetalleContent() {
                   setNombre(producto.nombre);
                   setMarca(producto.marca ?? "");
                   setCategoria(producto.categoria);
+                  setPrecio(precioParaInput(producto.precio));
                   setActivoProducto(producto.activo);
                   setErrorProducto(null);
+                  setErrorPrecio(null);
                   setEditandoProducto((prev) => !prev);
                 }}
                 className="inline-flex items-center justify-center gap-2 self-start rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-400"
@@ -575,6 +607,20 @@ function StockDetalleContent() {
                       <option key={item.value} value={item.value}>{item.label}</option>
                     ))}
                   </select>
+                </div>
+                <div>
+                  <label htmlFor="ep-precio" className="block text-sm font-medium text-slate-700">Precio <span className="text-red-600">*</span></label>
+                  <input
+                    id="ep-precio"
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    value={precio}
+                    onChange={(e) => setPrecio(e.target.value)}
+                    className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-400"
+                    aria-invalid={errorPrecio ? "true" : "false"}
+                  />
+                  {errorPrecio ? <p className="mt-1 text-sm text-red-600">{errorPrecio}</p> : null}
                 </div>
                 <div className="flex items-end pb-2">
                   <label className="inline-flex items-center gap-2 text-sm text-slate-700">
@@ -633,8 +679,7 @@ function StockDetalleContent() {
                 </thead>
                 <tbody className="divide-y divide-slate-200 bg-white">
                   {producto.variantes.map((variante) => {
-                    const faltanteNumero = Number(variante.faltante);
-                    const hayFaltante = Number.isFinite(faltanteNumero) && faltanteNumero > 0;
+                    const hayFaltante = variante.faltante > 0;
                     return (
                       <tr key={variante.id} className="hover:bg-slate-50">
                         <td className="px-4 py-3 text-slate-900">{etiquetaVariante(variante)}</td>
@@ -762,7 +807,7 @@ function StockDetalleContent() {
                       <tr key={mov.id} className="hover:bg-slate-50">
                         <td className="whitespace-nowrap px-4 py-3 text-slate-700">{formatearFechaHoraStock(mov.creadoEn)}</td>
                         <td className="px-4 py-3 text-slate-700">{etiquetaTipoMovimientoStock(mov.tipo)}</td>
-                        <td className={`whitespace-nowrap px-4 py-3 font-medium ${Number(mov.cantidad) < 0 ? "text-red-700" : Number(mov.cantidad) > 0 ? "text-emerald-700" : "text-slate-700"}`}>
+                        <td className={`whitespace-nowrap px-4 py-3 font-medium ${mov.cantidad < 0 ? "text-red-700" : mov.cantidad > 0 ? "text-emerald-700" : "text-slate-700"}`}>
                           {signoCantidad(mov.cantidad)}
                         </td>
                         <td className="px-4 py-3 text-slate-700">{etiquetaMotivoMovimientoStock(mov.motivo)}</td>

@@ -1,7 +1,13 @@
 import { apiFetch, apiFetchEnvelope, apiUrl, ApiError } from "./api";
 import { clearSession, getExpiredSessionMessage, getSession } from "./session";
 
-export type CategoriaProducto = "TINTURA" | "OXIDANTE" | "TRATAMIENTO" | "ACCESORIO" | "OTRO";
+export type CategoriaProducto =
+  | "TINTURA"
+  | "OXIDANTE"
+  | "DECOLORANTE"
+  | "TRATAMIENTO"
+  | "ACCESORIO"
+  | "OTRO";
 export type TipoMovimientoStock = "ENTRADA" | "SALIDA" | "AJUSTE";
 export type MotivoMovimientoStock = "COMPRA_PROVEEDOR" | "VENTA" | "AJUSTE_INVENTARIO" | "DEVOLUCION" | "OTRO";
 export type DireccionAjusteStock = "SUMA" | "RESTA";
@@ -12,9 +18,9 @@ export type Variante = {
   sku: string | null;
   color: string | null;
   volumen: number | null;
-  stockActual: string;
-  stockDeseado: string;
-  faltante: string;
+  stockActual: number;
+  stockDeseado: number;
+  faltante: number;
   activo: boolean;
 };
 
@@ -23,6 +29,7 @@ export type Producto = {
   nombre: string;
   marca: string | null;
   categoria: CategoriaProducto;
+  precio: string;
   activo: boolean;
   creadoEn: string;
   actualizadoEn: string;
@@ -41,7 +48,7 @@ export type MovimientoStock = {
   id: string;
   varianteId: string;
   tipo: TipoMovimientoStock;
-  cantidad: string;
+  cantidad: number;
   motivo: MotivoMovimientoStock;
   comprobanteId: string | null;
   nota: string | null;
@@ -80,6 +87,7 @@ export type CrearProductoInput = {
   nombre: string;
   marca?: string;
   categoria: CategoriaProducto;
+  precio: number;
 };
 
 export type ActualizarProductoInput = {
@@ -87,6 +95,7 @@ export type ActualizarProductoInput = {
   marca?: string | null;
   categoria?: CategoriaProducto;
   activo?: boolean;
+  precio?: number;
 };
 
 export type CrearVarianteInput = {
@@ -135,9 +144,9 @@ export type ReposicionItem = {
   color: string | null;
   volumen: number | null;
   sku: string | null;
-  stockActual: string;
-  stockDeseado: string;
-  faltante: string;
+  stockActual: number;
+  stockDeseado: number;
+  faltante: number;
 };
 
 export type ListarReposicionParams = {
@@ -171,6 +180,7 @@ function buildQuery(params: Record<string, string | number | boolean | undefined
 export const CATEGORIAS_PRODUCTO: { value: CategoriaProducto; label: string }[] = [
   { value: "TINTURA", label: "Tintura" },
   { value: "OXIDANTE", label: "Oxidante" },
+  { value: "DECOLORANTE", label: "Decolorante" },
   { value: "TRATAMIENTO", label: "Tratamiento" },
   { value: "ACCESORIO", label: "Accesorio" },
   { value: "OTRO", label: "Otro" },

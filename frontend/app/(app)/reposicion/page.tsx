@@ -45,10 +45,9 @@ function nombreGrupoMarca(marca: string | null): string {
   return limpia ? limpia : "Sin marca";
 }
 
-function cantidadInicial(faltante: string): string {
-  const numero = Number(faltante);
-  if (!Number.isFinite(numero) || numero <= 0) return "0";
-  return String(Math.trunc(numero));
+function cantidadInicial(faltante: number): string {
+  if (!Number.isFinite(faltante) || faltante <= 0) return "0";
+  return String(Math.trunc(faltante));
 }
 
 function parseCantidadPedido(value: string | undefined): number {
