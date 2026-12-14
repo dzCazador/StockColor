@@ -58,6 +58,15 @@ function aEnteroNoNegativo(valor: string): number | null {
   return numero;
 }
 
+function aEntero(valor: string): number | null {
+  const texto = valor.trim();
+  if (!texto) return null;
+  if (!/^-?\d+$/.test(texto)) return null;
+  const numero = Number(texto);
+  if (!Number.isSafeInteger(numero)) return null;
+  return numero;
+}
+
 function aPrecio(valor: string): number | null {
   const texto = valor.trim();
   if (!texto) return null;
@@ -490,12 +499,23 @@ type EditarVarianteDialogProps = {
 };
 
 function EditarVarianteDialog({ open, onOpenChange, producto, variante, onSaved }: EditarVarianteDialogProps) {
+  const [stockActual, setStockActual] = useState(String(variante?.stockActual ?? 0));
   const [stockDeseado, setStockDeseado] = useState(String(variante?.stockDeseado ?? 0));
   const [sku, setSku] = useState(variante?.sku ?? "");
   const [activo, setActivo] = useState(variante?.activo ?? true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<{ stockDeseado?: string }>({});
+  const [fieldErrors, setFieldErrors] = useState<{ stockActual?: string; stockDeseado?: string }>({});
+
+  useEffect(() => {
+    if (!open || !variante) return;
+    setStockActual(String(variante.stockActual ?? 0));
+    setStockDeseado(String(variante.stockDeseado ?? 0));
+    setSku(variante.sku ?? "");
+    setActivo(variante.activo ?? true);
+    setError(null);
+    setFieldErrors({});
+  }, [open, variante]);
 
   function handleOpenChange(next: boolean): void {
     if (!next) {
@@ -509,18 +529,23 @@ function EditarVarianteDialog({ open, onOpenChange, producto, variante, onSaved 
     event.preventDefault();
     if (!variante) return;
 
+    const stockActualNumero = aEntero(stockActual);
     const stockDeseadoNumero = aEnteroNoNegativo(stockDeseado);
-    const nextErrors: { stockDeseado?: string } = {};
+    const nextErrors: { stockActual?: string; stockDeseado?: string } = {};
+    if (stockActualNumero === null) {
+      nextErrors.stockActual = "Ingresá un stock actual entero (puede ser negativo).";
+    }
     if (stockDeseadoNumero === null) {
       nextErrors.stockDeseado = "Ingresá un stock deseado entero mayor o igual a 0.";
     }
     setFieldErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0 || stockDeseadoNumero === null) return;
+    if (Object.keys(nextErrors).length > 0 || stockActualNumero === null || stockDeseadoNumero === null) return;
 
     setSaving(true);
     setError(null);
     try {
       await actualizarVariante(variante.id, {
+        stockActual: stockActualNumero,
         stockDeseado: stockDeseadoNumero,
         activo,
         sku: sku.trim() ? sku.trim() : null,
@@ -565,8 +590,19 @@ function EditarVarianteDialog({ open, onOpenChange, producto, variante, onSaved 
           <form className="mt-5 space-y-4" onSubmit={(e) => void handleSubmit(e)}>
             {error ? <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p> : null}
 
-            <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
-              <span className="font-medium">Stock actual:</span> {variante ? formatearCantidad(variante.stockActual) : "—"} (solo lectura)
+            <div>
+              <label htmlFor="editar-stock-actual" className="block text-sm font-medium text-slate-700">
+                Stock actual
+              </label>
+              <input
+                id="editar-stock-actual"
+                type="number"
+                step={1}
+                value={stockActual}
+                onChange={(e) => setStockActual(e.target.value)}
+                className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-400"
+              />
+              {fieldErrors.stockActual ? <p className="mt-1 text-sm text-red-600">{fieldErrors.stockActual}</p> : null}
             </div>
 
             <div>
