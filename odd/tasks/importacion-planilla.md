@@ -72,7 +72,7 @@ Fuera de v1: `Receipt`/`ReceiptItem` (comprobantes B:J), API y pantalla de compr
 | `RoxanaG` | Roxana Gutierrez | `roxana gutierrez` |
 | `LucasMercado` | Lucas Mercado | `lucas mercado` |
 
-`Roxy` (0) y `Roxana Gutierrez` (111.900) siguen sin confirmar como la misma persona: se crean ambas y el reporte lo marca (decisiones-abiertas #5).
+`Roxy` (0) y `Roxana Gutierrez` (111.900) confirmadas como personas distintas (2026-12-14, decisión #5): se mantienen como dos clientas separadas.
 
 ## Clientas sin hoja
 

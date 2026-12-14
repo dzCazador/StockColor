@@ -79,7 +79,7 @@ El script se ejecuta desde la máquina de desarrollo con variables de entorno v�
 | `Sammy` | Sammy | `sammy` | — | |
 | (sin hoja, en Valores) `Romy Fuentealba` | Romy Fuentealba | `romy fuentealba` | — | Se crea con `AJUSTE` de apertura por saldo de Valores; sin comprobantes |
 
-Toda clienta nombrada en `Valores` se crea aunque no tenga hoja. `Roxy` (saldo 0 en Valores) se revisa contra `RoxanaG` antes de fusionar (decisiones-abiertas #5).
+Toda clienta nombrada en `Valores` se crea aunque no tenga hoja. `Roxy` y `RoxanaG` confirmadas como personas distintas (2026-12-14): se mantienen separadas (decisión #5).
 
 ## Mapeo columnas ledger (L:O)
 
@@ -204,7 +204,7 @@ Después de importar:
 1. Comparar saldo calculado por clienta en app vs. columna H de `Valores`.
 2. Revisar clientas con estado `REVISAR` en comprobantes (prioridad: Paula, Sammy, GabyRocha).
 3. Revisar movimientos de apertura (`Saldo inicial sin detalle` / `Ajuste de diferencia de importación`) y confirmar con la titular.
-4. Confirmar si `Roxy` y `RoxanaG` son la misma persona (decisiones-abiertas #5).
+4. ~~Confirmar si `Roxy` y `RoxanaG` son la misma persona (decisiones-abiertas #5).~~ Resuelto 2026-12-14: son personas distintas.
 5. Revisar movimientos inferidos como `AJUSTE`/`COMPRA` por palabra clave.
 
 ## Errores y reanudación

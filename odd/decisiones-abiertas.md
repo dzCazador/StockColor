@@ -8,7 +8,7 @@ Cada punto tiene un **default** que la spec ya usa. Si no se indica lo contrario
 | 2 | Una sola cuenta vs múltiples usuarios con roles | Una cuenta `ADMIN` (titular) en v1; `CONSULTA` reservado | Crear `CONSULTA` desde v1; múltiples `ADMIN` | T-03 |
 | 3 | Conciliación automática de comprobantes contra ledger | No. Comprobantes quedan `IMPORTADO/REVISAR` y se concilian manualmente | Conciliación por total/fecha con tolerancia; vinculación sugerida | Feature futura |
 | 4 | Estrategia de importación | Ledger-first (L:O) como fuente de saldo; comprobantes B:J solo respaldo | Importar comprobantes como compras y reconciliar después | T-04 / script importación |
-| 5 | Merge de clientas duplicadas (`Roxy` / `Roxana Gutierrez`) | No fusionar automáticamente; cargar según hoja y revisar manualmente | Merge manual con UI; merge en script con tabla de aliases | Importación |
+| 5 | Merge de clientas duplicadas (`Roxy` / `Roxana Gutierrez`) | No fusionar automáticamente; cargar según hoja y revisar manualmente | Merge manual con UI; merge en script con tabla de aliases | Importación (resuelta: NO son la misma persona, 2026-12-14) |
 | 6 | Clienta en Valores sin hoja (ej. Romy Fuentealba) | **Resuelta por usuario**: toda clienta tiene ledger y hoja de compras (aunque vacíos). Si no hay hoja, se crea la clienta y un `LedgerEntry` de apertura `AJUSTE` por el saldo informado (`origen=IMPORTACION`, concepto "Saldo inicial sin detalle", nota de revisión). Si el ledger importado difiere de Valores, se crea `AJUSTE` de diferencia. Nunca se inventan compras | Ignorar la clienta; crear saldo ficticio sin movimiento | Importación |
 | 7 | Ajustes negativos históricos (ej. Cintia -121.670) | Importar como `AJUSTE` con signo negativo y nota | Convertir a pago; ignorar ajuste | Importación |
 | 8 | Reestructuraciones (ej. GabyRocha 310.000) | Reestructuración = `COMPRA` con concepto/nota, sin tipo propio | Importar como `COMPRA` con concepto "reestructuración" | Importación |
@@ -46,7 +46,6 @@ Cada punto tiene un **default** que la spec ya usa. Si no se indica lo contrario
 ## Pendiente
 
 - Confirmar región final de Supabase al crear el proyecto (decisión #12).
-- Confirmar si `Roxy` y `Roxana Gutierrez` son la misma persona (decisión #5).
 - Confirmar si se quiere cuenta `CONSULTA` en v1 o después (decisión #2).
 - Confirmar valores iniciales de `stockDeseado` por tono/volumen al cargar el seed (decisión #18).
 
