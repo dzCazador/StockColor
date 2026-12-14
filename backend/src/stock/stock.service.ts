@@ -67,6 +67,10 @@ function calcularFaltante(stockActual: number, stockDeseado: number): number {
   return Math.max(0, stockDeseado - stockActual);
 }
 
+function formatearPrecio(valor: Prisma.Decimal): string {
+  return valor.toFixed(2);
+}
+
 function parsearFechaSoloDia(valor: string): Date {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
     throw new BadRequestException({
@@ -161,11 +165,14 @@ export class StockService {
       });
     }
 
+    const precio = this.validarPrecioRequerido(dto.precio);
+
     const creada = await this.prisma.$transaction(async (tx) => {
       const producto = await tx.product.create({
         data: {
           nombre,
           marca: dto.marca ?? null,
+          precio,
           categoria: dto.categoria,
         },
         include: { variantes: true },
@@ -177,7 +184,11 @@ export class StockService {
           accion: AuditAction.CREAR,
           entidad: 'Product',
           entidadId: producto.id,
-          detalle: { nombre: producto.nombre, categoria: producto.categoria },
+          detalle: {
+            nombre: producto.nombre,
+            categoria: producto.categoria,
+            precio: formatearPrecio(producto.precio),
+          },
         },
       });
 
@@ -235,6 +246,14 @@ export class StockService {
       }
     }
 
+    if (dto.precio !== undefined) {
+      const precio = this.validarPrecio(dto.precio);
+      if (!precio.equals(existente.precio)) {
+        data.precio = precio;
+        campos.push('precio');
+      }
+    }
+
     if (dto.categoria !== undefined && dto.categoria !== existente.categoria) {
       data.categoria = dto.categoria;
       campos.push('categoria');
@@ -262,7 +281,7 @@ export class StockService {
           accion: AuditAction.MODIFICAR,
           entidad: 'Product',
           entidadId: producto.id,
-          detalle: { campos },
+          detalle: { campos, precio: formatearPrecio(producto.precio) },
         },
       });
 
@@ -695,6 +714,28 @@ export class StockService {
     return recortado.length === 0 ? null : recortado;
   }
 
+  private validarPrecioRequerido(valor: number | null | undefined): Prisma.Decimal {
+    if (valor === undefined || valor === null) {
+      throw new BadRequestException({
+        code: 'VALIDATION_ERROR',
+        message: 'El precio es obligatorio',
+      });
+    }
+
+    return this.validarPrecio(valor);
+  }
+
+  private validarPrecio(valor: number | null): Prisma.Decimal {
+    const precio = new Prisma.Decimal(valor ?? Number.NaN);
+    if (!precio.isFinite() || precio.lte(0) || precio.decimalPlaces() > 2) {
+      throw new UnprocessableEntityException({
+        code: 'INVALID_AMOUNT',
+        message: 'El precio debe ser mayor a 0 y tener como máximo 2 decimales',
+      });
+    }
+    return precio;
+  }
+
   private validarStockDeseado(valor: number | undefined): number {
     if (valor === undefined) {
       return 0;
@@ -715,6 +756,7 @@ export class StockService {
       id: producto.id,
       nombre: producto.nombre,
       marca: producto.marca,
+      precio: formatearPrecio(producto.precio),
       categoria: producto.categoria,
       activo: producto.activo,
       creadoEn: producto.creadoEn,

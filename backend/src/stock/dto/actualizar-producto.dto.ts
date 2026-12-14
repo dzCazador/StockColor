@@ -1,7 +1,15 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { ProductCategory } from '@prisma/client';
-import { Transform } from 'class-transformer';
-import { IsBoolean, IsEnum, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsEnum,
+  IsNumber,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 function recortarTexto(value: unknown): unknown {
   return typeof value === 'string' ? value.trim() : value;
@@ -28,6 +36,15 @@ export class ActualizarProductoDto {
   @Transform(({ value }) => recortarOpcional(value))
   @MaxLength(100)
   marca?: string | null;
+
+  @ApiPropertyOptional({
+    example: 9400,
+    description: 'Precio del producto en ARS, mayor a 0, máximo 2 decimales',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  precio?: number | null;
 
   @ApiPropertyOptional({ enum: ProductCategory, example: ProductCategory.TINTURA })
   @IsOptional()

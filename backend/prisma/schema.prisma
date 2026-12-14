@@ -40,6 +40,7 @@ enum ReceiptStatus {
 enum ProductCategory {
   TINTURA
   OXIDANTE
+  DECOLORANTE
   TRATAMIENTO
   ACCESORIO
   OTRO
@@ -164,6 +165,7 @@ model Product {
   id            String          @id @default(uuid())
   nombre        String
   marca         String?
+  precio        Decimal         @db.Decimal(12, 2)
   categoria     ProductCategory @default(OTRO)
   activo        Boolean         @default(true)
   creadoEn      DateTime        @default(now())
