@@ -362,6 +362,14 @@ export class StockService {
     const data: Prisma.ProductVariantUpdateInput = {};
     const campos: string[] = [];
 
+    if (dto.stockActual !== undefined) {
+      const stockActual = this.validarStockActual(dto.stockActual);
+      if (stockActual !== existente.stockActual) {
+        data.stockActual = stockActual;
+        campos.push('stockActual');
+      }
+    }
+
     if (dto.stockDeseado !== undefined) {
       const stockDeseado = this.validarStockDeseado(dto.stockDeseado);
       if (stockDeseado !== existente.stockDeseado) {
@@ -729,6 +737,16 @@ export class StockService {
       });
     }
     return precio;
+  }
+
+  private validarStockActual(valor: number): number {
+    if (!Number.isInteger(valor)) {
+      throw new UnprocessableEntityException({
+        code: 'INVALID_AMOUNT',
+        message: 'El stock actual debe ser un número entero',
+      });
+    }
+    return valor;
   }
 
   private validarStockDeseado(valor: number | undefined): number {

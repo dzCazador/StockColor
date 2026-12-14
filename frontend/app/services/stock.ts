@@ -106,6 +106,7 @@ export type CrearVarianteInput = {
 };
 
 export type ActualizarVarianteInput = {
+  stockActual?: number;
   stockDeseado?: number;
   activo?: boolean;
   sku?: string | null;
