@@ -442,12 +442,16 @@ export default function ClientasPage() {
                   <tbody className="divide-y divide-slate-200 bg-white">
                     {items.map((clienta) => {
                       const saldoAFavor = esSaldoAFavor(clienta.saldo);
-                      const sinPago = !clienta.ultimoPagoAt && Boolean(clienta.ultimaCompraAt);
-                      const diasTexto = clienta.ultimoPagoAt
-                        ? etiquetaDias(clienta.diasSinPago)
-                        : clienta.ultimaCompraAt
-                          ? etiquetaDias(clienta.diasDesdeUltimaCompra)
-                          : "—";
+                      const debe = Number(clienta.saldo) > 0;
+                      const sinPago = debe && !clienta.ultimoPagoAt && Boolean(clienta.ultimaCompraAt);
+                      // Con saldo <= 0 no se muestran días: no hay deuda que cobrar.
+                      const diasTexto = !debe
+                        ? "—"
+                        : clienta.ultimoPagoAt
+                          ? etiquetaDias(clienta.diasSinPago)
+                          : clienta.ultimaCompraAt
+                            ? etiquetaDias(clienta.diasDesdeUltimaCompra)
+                            : "—";
                       return (
                         <tr key={clienta.id} className="hover:bg-slate-50">
                           <td className="px-4 py-3 text-slate-900">

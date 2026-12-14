@@ -408,8 +408,10 @@ function ClientaDetalleContent() {
   }
 
   const saldoAFavor = clienta ? esSaldoAFavor(clienta.saldo) : false;
-  const sinPago = clienta ? !clienta.ultimoPagoAt && Boolean(clienta.ultimaCompraAt) : false;
-  const diasTexto = clienta
+  const debe = clienta ? Number(clienta.saldo) > 0 : false;
+  const sinPago = clienta ? debe && !clienta.ultimoPagoAt && Boolean(clienta.ultimaCompraAt) : false;
+  // Con saldo <= 0 no se muestran días: no hay deuda que cobrar.
+  const diasTexto = clienta && debe
     ? clienta.ultimoPagoAt
       ? etiquetaDias(clienta.diasSinPago)
       : clienta.ultimaCompraAt
