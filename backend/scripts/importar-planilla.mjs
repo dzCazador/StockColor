@@ -663,6 +663,22 @@ async function escribirALaBase(prisma, plan) {
     },
   });
 
+  await prisma.auditLog.create({
+    data: {
+      accion: 'IMPORTAR',
+      entidad: 'ImportRun',
+      entidadId: run.id,
+      detalle: {
+        archivo: plan.archivo,
+        sha256: plan.sha256,
+        filasLeidas: plan.resumen.movimientosLeidos,
+        filasImportadas: nuevos + reutilizados,
+        nuevos,
+        reutilizados,
+      },
+    },
+  });
+
   return { nuevos, reutilizados, importRun: run };
 }
 
