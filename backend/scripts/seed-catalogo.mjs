@@ -1,8 +1,8 @@
 import { PrismaClient } from '@prisma/client';
 
 // Catálogo inicial Framesi según odd/06-stock-productos.md.
-// Idempotente: si el producto o la variante ya existen, no se tocan
-// (nunca se resetea stockActual ni stockDeseado de una variante existente).
+// Idempotente: no crea duplicados. Para variantes existentes solo completa el SKU
+// cuando está vacío; nunca pisa stockActual, stockDeseado ni un SKU ya cargado.
 const TINTURAS = [
   { grupo: 'Naturals', tonos: ['1', '3', '4', '5', '6', '7', '8', '9', '10'] },
   { grupo: 'Ambers', tonos: ['6.42', '8.42'] },
@@ -58,6 +58,13 @@ function contarTonos() {
   return TINTURAS.reduce((total, grupo) => total + grupo.tonos.length, 0);
 }
 
+// SKU automático: FRAM-<tono> para tinturas, OX-<volumen> para oxidantes.
+function skuDeVariante(variante) {
+  if (variante.color) return `FRAM-${variante.color}`;
+  if (variante.volumen !== undefined) return `OX-${variante.volumen}`;
+  return null;
+}
+
 async function asegurarProducto(prisma, datos) {
   const existente = await prisma.product.findFirst({
     where: { nombre: datos.nombre, marca: datos.marca },
@@ -76,6 +83,7 @@ async function asegurarProducto(prisma, datos) {
   return { id: creado.id, creado: true };
 }
 
+// Devuelve 'creada', 'sku_completado' o 'sin_cambios'.
 async function asegurarVariante(prisma, productoId, variante) {
   const existente = await prisma.productVariant.findFirst({
     where: {
@@ -83,16 +91,26 @@ async function asegurarVariante(prisma, productoId, variante) {
       color: variante.color ?? null,
       volumen: variante.volumen ?? null,
     },
-    select: { id: true },
+    select: { id: true, sku: true },
   });
 
+  const sku = skuDeVariante(variante);
+
   if (existente) {
-    return false;
+    if (existente.sku === null && sku !== null) {
+      await prisma.productVariant.update({
+        where: { id: existente.id },
+        data: { sku },
+      });
+      return 'sku_completado';
+    }
+    return 'sin_cambios';
   }
 
   await prisma.productVariant.create({
     data: {
       productoId,
+      sku,
       color: variante.color ?? null,
       volumen: variante.volumen ?? null,
       stockActual: 0,
@@ -101,7 +119,15 @@ async function asegurarVariante(prisma, productoId, variante) {
     },
   });
 
-  return true;
+  return 'creada';
+}
+
+function resumir(resultados) {
+  return {
+    creadas: resultados.filter((r) => r === 'creada').length,
+    skuCompletado: resultados.filter((r) => r === 'sku_completado').length,
+    sinCambios: resultados.filter((r) => r === 'sin_cambios').length,
+  };
 }
 
 async function main() {
@@ -115,35 +141,34 @@ async function main() {
 
   try {
     const tinturas = await asegurarProducto(prisma, PRODUCTO_TINTURAS);
-    let tonosCreados = 0;
-    let tonosExistentes = 0;
+    const resultadosTonos = [];
 
     for (const grupo of TINTURAS) {
       for (const tono of grupo.tonos) {
-        const creada = await asegurarVariante(prisma, tinturas.id, { color: tono });
-        if (creada) tonosCreados += 1;
-        else tonosExistentes += 1;
+        resultadosTonos.push(await asegurarVariante(prisma, tinturas.id, { color: tono }));
       }
     }
 
     const oxidantes = await asegurarProducto(prisma, PRODUCTO_OXIDANTES);
-    let oxidantesCreados = 0;
-    let oxidantesExistentes = 0;
+    const resultadosOxidantes = [];
 
     for (const volumen of OXIDANTES) {
-      const creada = await asegurarVariante(prisma, oxidantes.id, { volumen });
-      if (creada) oxidantesCreados += 1;
-      else oxidantesExistentes += 1;
+      resultadosOxidantes.push(await asegurarVariante(prisma, oxidantes.id, { volumen }));
     }
+
+    const tonos = resumir(resultadosTonos);
+    const oxi = resumir(resultadosOxidantes);
 
     console.log('--- Catálogo Framesi ---');
     console.log(
       `${PRODUCTO_TINTURAS.nombre}: producto ${tinturas.creado ? 'creado' : 'existente'}; ` +
-        `${tonosCreados} variantes creadas, ${tonosExistentes} ya existentes (${totalTonos} tonos en la lista)`,
+        `${tonos.creadas} creadas, ${tonos.skuCompletado} SKU completados, ${tonos.sinCambios} sin cambios ` +
+        `(${totalTonos} tonos en la lista)`,
     );
     console.log(
       `${PRODUCTO_OXIDANTES.nombre}: producto ${oxidantes.creado ? 'creado' : 'existente'}; ` +
-        `${oxidantesCreados} variantes creadas, ${oxidantesExistentes} ya existentes (${OXIDANTES.length} volúmenes)`,
+        `${oxi.creadas} creadas, ${oxi.skuCompletado} SKU completados, ${oxi.sinCambios} sin cambios ` +
+        `(${OXIDANTES.length} volúmenes)`,
     );
 
     if (totalTonos !== TONOS_DECLARADOS_EN_DOC) {
