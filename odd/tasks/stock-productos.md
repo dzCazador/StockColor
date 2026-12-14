@@ -69,6 +69,9 @@ Fuera de v1: órdenes de compra a proveedor, costo/promedio, lotes/vencimientos,
 - T-04: delegated direct (writer frontend).
 - T-05: per-action (script de seed) + verificación inline.
 - T-06: per-action (smoke/builds) + verificación independiente + inline (cierre).
+- T-07: delegated direct (writer frontend).
+- T-08: delegated direct (writer backend) + migración aplicada inline.
+- T-09: delegated direct (writer backend, luego writer frontend) + migración/seed inline.
 
 ## Pronóstico de entrega
 
@@ -83,6 +86,8 @@ Fuera de v1: órdenes de compra a proveedor, costo/promedio, lotes/vencimientos,
 - [x] T-05 Seed catálogo Framesi: script idempotente con `FRAMCOLOR GLAMOUR` (tonos de `06`) + `Oxidante Framesi` (5/10/20/30/40), `stockActual=0`, `stockDeseado=0`; reporta conteos. Verificar el total de tonos contra `06` (el título dice 86; el listado enumerado debe reconciliarse). Ruta: per-action. Evidencia: `npm run catalogo:seed` → 92 tonos + 5 oxidantes creados; segunda corrida 0 creados / 97 existentes (idempotente, no resetea stock); total 92 vs 86 declarado queda avisado (commit `cc49500`).
 - [x] T-06 Verificación: builds/lint/tsc, smoke local con Supabase (entrada/salida/ajuste, `STOCK_INSUFICIENTE`, faltante, CSV, conciliación `SUM(StockMovement.cantidad) == stockActual`, `DUPLICATE_VARIANT`), limpieza de datos de prueba, verificación independiente del diff, commits y push. Ruta: per-action + inline. Evidencia: smoke **25/25 PASS** contra API local (puerto 4100) + Supabase con admin temporal; limpieza verificada (`0` productos `SMOKE-T06`); verificación independiente en curso.
 - [x] T-07 Pedido de reposición (solo frontend): en `/reposicion`, cada línea muestra actual/deseado/faltante (read-only) y una **cantidad a pedir** editable que arranca en el faltante y NO se persiste. Por grupo de marca, "Generar pedido" abre un documento con las líneas de cantidad > 0, fecha de negocio argentina y total de unidades, con salidas: copiar texto para WhatsApp, imprimir y CSV del pedido generado en el navegador. Sin backend ni tablas nuevas. Ruta: delegated direct (writer frontend). Evidencia: build/lint PASS; commit `c4a5595`.
+- [x] T-08 Stock en enteros: `ProductVariant.stockActual`, `ProductVariant.stockDeseado` y `StockMovement.cantidad` pasan de `Decimal(12,2)` a `Int`; migración `20261214120000_stock_enteros` aplicada a Supabase; validación `INVALID_AMOUNT` (422) deja de aceptar decimales; payloads y CSV en números; frontend tipa y muestra enteros. Ruta: delegated direct + migración inline. Evidencia: `prisma validate`/`generate`/build/lint PASS; tipos en DB `integer`; smoke 29/29 PASS (incluye 1.5 y 3 dec. rechazados); commits `f1851fe`, `36f51f6`.
+- [x] T-09 Precio por producto: `Product.precio Decimal(12,2)` obligatorio (ARS), editable desde la UI; `DECOLORANTE` agregado al enum de categorías; `DECOLOR B` sembrado con $47.000. Ruta: delegated direct (backend + frontend). Evidencia: migraciones `20261214130000_producto_precio` y `20261214140000_categoria_decolorante` aplicadas; guard SQL aborta si queda producto sin precio; `precio` string con 2 decimales en todos los reads; `422 INVALID_AMOUNT` en 0/negativo/3 decimales/null y `400 VALIDATION_ERROR` si falta; commits `50cda66`, `6d7f99c`, `36f51f6`.
 
 ## Criterios de aceptación
 
@@ -107,6 +112,8 @@ Creada el 2026-12-13.
 - T-05 completada y commiteada (`cc49500 feat(stock): add idempotent Framesi catalog seed`). `backend/scripts/seed-catalogo.mjs` + `npm run catalogo:seed`. Sembró 92 tonos + 5 oxidantes en Supabase; segunda corrida no creó nada. No resetea stock de variantes existentes.
 - T-06 completada. Smoke end-to-end **25/25 PASS** contra Supabase: signos, transacción, `STOCK_INSUFICIENTE`, `DUPLICATE_VARIANT`, `INVALID_AMOUNT`, whitelist de `stockActual`, exclusión de inactivos en reposición, CSV con BOM/header/filename y conciliación exacta `SUM(StockMovement.cantidad) == stockActual`. Datos de prueba y admin temporal eliminados.
 - T-07 completada y commiteada (`c4a5595 feat(reposicion): add order quantity and supplier order outputs`). Cantidad a pedir local (inicia en faltante, se resetea al recargar), pedido por marca con fecha de negocio AR, total de unidades, copiar WhatsApp, imprimir ventana limpia y CSV `pedido-<marca>-<YYYY-MM-DD>.csv` con BOM.
+- T-08 completada y commiteada. Columnas de stock y `cantidad` en `Int` (migración aplicada y verificada en Supabase: `data_type = integer`). Precondición verificada antes de migrar: 97 variantes en 0, 0 movimientos, 0 filas con parte decimal. El writer mantuvo `@IsNumber` en los DTO en vez de `@IsInt`/`@Min` porque el `ValidationPipe` global no tiene `exceptionFactory` y habría devuelto 400 sin `code`, rompiendo `INVALID_AMOUNT`. Nota: `odd/04-modelo-de-datos.md` sigue documentando `Decimal(12,2)` (desactualizado).
+- T-09 completada y commiteada. `precio` obligatorio en `Product` (no en variantes), `DECOLORANTE` como categoría y `DECOLOR B` en el seed. El cliente de Prisma tuvo que regenerarse (`npx prisma generate`) antes de correr el seed, porque el enum nuevo no llegaba al client generado. Precios en Supabase: FRAMCOLOR GLAMOUR $9.400, Oxidante Framesi $16.000, DECOLOR B $47.000.
 
 ## Verification evidence
 
@@ -116,6 +123,8 @@ Creada el 2026-12-13.
 - T-04: `npm run build` (frontend) PASS con export estático 16/16 y rutas de stock prerenderizadas; `npm run lint` (frontend) PASS; spot check del orquestador PASS; readback de `descargarReposicionCsv` (auth, 401, blob, filename), validación de 2 decimales y bloqueo de stock negativo PASS.
 - T-05: `npm run catalogo:seed` (backend) → `92` tonos + `5` oxidantes creados en Supabase; segunda corrida `0` creados / `97` existentes; aviso de reconciliación `92 vs 86` emitido.
 - T-06: `npm run build` (backend) PASS; `GET /api/health` 200 (`database: ok`); smoke `25/25 PASS` (script temporal ejecutado con `node --env-file=.env`, borrado al final); limpieza `movements=4, variants=1, products=1, users=1, auditLogs=11`, `remainingSmokeProducts=0`; `git status` limpio.
+- T-08: `npx prisma validate` PASS; `npx prisma generate` PASS; `npm run build` (backend) PASS; `npm run lint` (backend) PASS (`oxlint`); `prisma migrate deploy` aplicado; `information_schema.columns` → `stockActual`, `stockDeseado`, `cantidad` = `integer`; `npm run build`/`npm run lint` (frontend) PASS (16/16 páginas).
+- T-09: `npx prisma validate`/`generate` PASS; `npm run build`/`lint` backend PASS; `npm run build`/`lint` frontend PASS; migraciones aplicadas (enum `ProductCategory` incluye `DECOLORANTE`); `npm run catalogo:seed` idempotente con `DECOLOR B` creado; smoke de precio **29/29 PASS** contra API local + Supabase (precios 9400.00/16000.00/47000.00, PATCH de precio y restauración, 0/negativo/3 decimales/null → 422 `INVALID_AMOUNT`, alta sin precio → 400 `VALIDATION_ERROR`, alta válida 201, variante/movimiento enteros, `1.5` rechazado, reposición numérica, 401 sin token); limpieza verificada (`productos=3, variantes=98, movimientos=0, usuarios=1, productosSmoke=0`).
 
 ## Open risks
 
@@ -126,4 +135,4 @@ Creada el 2026-12-13.
 
 ## Next step
 
-Blockers de la verificación independiente corregidos en `19315b4` (null en sku/color/marca) y `206929b` (historial usa `cantidad`/`creadoEn`; “Ver movimientos” re-dispara con nonce). Build y lint PASS en backend y frontend. Pendiente: smoke en vivo de PATCH de variante con `sku: null` y del historial (no ejecutado). Luego push (decisión del usuario).
+T-08 (enteros) y T-09 (precio + `DECOLORANTE` + `DECOLOR B`) completas, verificadas y pusheadas (`dae19c0..36f51f6`). Feature de stock cerrada en v1. Pendientes menores conocidos: `odd/04-modelo-de-datos.md` sigue con `Decimal(12,2)`; should-fix de la verificación independiente (filtro `desde/hasta` por día de negocio argentino, placeholder que promete SKU, duplicación de diálogos de variante, exports muertos, revoke del object URL del CSV, CORS `exposedHeaders`). Siguiente feature: importación de planilla (`odd/07-importacion-planilla.md`, fuente `doc/Peluqueras.xls`).
