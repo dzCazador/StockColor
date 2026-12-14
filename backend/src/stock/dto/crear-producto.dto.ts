@@ -26,7 +26,7 @@ export class CrearProductoDto {
   @IsString()
   @Transform(({ value }) => recortarOpcional(value))
   @MaxLength(100)
-  marca?: string;
+  marca?: string | null;
 
   @ApiProperty({ enum: ProductCategory, example: ProductCategory.TINTURA })
   @IsEnum(ProductCategory)

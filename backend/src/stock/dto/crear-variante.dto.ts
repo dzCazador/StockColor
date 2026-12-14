@@ -14,7 +14,7 @@ export class CrearVarianteDto {
   @IsString()
   @Transform(({ value }) => recortarOpcional(value))
   @MaxLength(50)
-  color?: string;
+  color?: string | null;
 
   @ApiPropertyOptional({ example: 60, description: 'Volumen en ml (entero)' })
   @IsOptional()
@@ -27,7 +27,7 @@ export class CrearVarianteDto {
   @IsString()
   @Transform(({ value }) => recortarOpcional(value))
   @MaxLength(50)
-  sku?: string;
+  sku?: string | null;
 
   @ApiPropertyOptional({
     example: 3,

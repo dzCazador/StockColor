@@ -28,5 +28,5 @@ export class ActualizarVarianteDto {
   @IsString()
   @Transform(({ value }) => recortarOpcional(value))
   @MaxLength(50)
-  sku?: string;
+  sku?: string | null;
 }

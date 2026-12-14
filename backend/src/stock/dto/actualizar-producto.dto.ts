@@ -27,7 +27,7 @@ export class ActualizarProductoDto {
   @IsString()
   @Transform(({ value }) => recortarOpcional(value))
   @MaxLength(100)
-  marca?: string;
+  marca?: string | null;
 
   @ApiPropertyOptional({ enum: ProductCategory, example: ProductCategory.TINTURA })
   @IsOptional()

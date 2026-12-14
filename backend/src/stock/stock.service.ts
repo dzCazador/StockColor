@@ -694,8 +694,8 @@ export class StockService {
     return variante.stockDeseado.gt(variante.stockActual);
   }
 
-  private normalizarTextoOpcional(valor: string | undefined): string | null {
-    if (valor === undefined) return null;
+  private normalizarTextoOpcional(valor: string | null | undefined): string | null {
+    if (valor === null || valor === undefined) return null;
     const recortado = valor.trim();
     return recortado.length === 0 ? null : recortado;
   }
