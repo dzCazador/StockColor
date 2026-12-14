@@ -41,12 +41,22 @@ const PRODUCTO_TINTURAS = {
   nombre: 'FRAMCOLOR GLAMOUR',
   marca: 'Framesi',
   categoria: 'TINTURA',
+  precio: '9400.00',
 };
 
 const PRODUCTO_OXIDANTES = {
   nombre: 'Oxidante Framesi',
   marca: 'Framesi',
   categoria: 'OXIDANTE',
+  precio: '16000.00',
+};
+
+// Producto simple: una sola variante sin color ni volumen.
+const PRODUCTO_DECOLORANTE = {
+  nombre: 'DECOLOR B',
+  marca: 'Framesi',
+  categoria: 'DECOLORANTE',
+  precio: '47000.00',
 };
 
 // odd/06 declara 86 tonos pero la tabla enumera 92. El PDF 2026 del proveedor
@@ -148,6 +158,9 @@ async function main() {
         resultadosTonos.push(await asegurarVariante(prisma, tinturas.id, { color: tono }));
       }
     }
+
+    const decolorante = await asegurarProducto(prisma, PRODUCTO_DECOLORANTE);
+    await asegurarVariante(prisma, decolorante.id, {});
 
     const oxidantes = await asegurarProducto(prisma, PRODUCTO_OXIDANTES);
     const resultadosOxidantes = [];
