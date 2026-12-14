@@ -121,7 +121,7 @@ export class StockService {
       const productos = await this.prisma.product.findMany({
         where,
         orderBy: ordenar,
-        include: { variantes: { orderBy: { creadoEn: 'asc' } } },
+        include: { variantes: { orderBy: [{ color: 'asc' }, { volumen: 'asc' }, { sku: 'asc' }] } },
       });
 
       const filtrados = productos
@@ -147,7 +147,7 @@ export class StockService {
         orderBy: ordenar,
         skip: dto.offset,
         take: dto.limit,
-        include: { variantes: { orderBy: { creadoEn: 'asc' } } },
+        include: { variantes: { orderBy: [{ color: 'asc' }, { volumen: 'asc' }, { sku: 'asc' }] } },
       }),
       this.prisma.product.count({ where }),
     ]);
@@ -201,7 +201,7 @@ export class StockService {
   async obtenerProductoPorId(id: string) {
     const producto = await this.prisma.product.findUnique({
       where: { id },
-      include: { variantes: { orderBy: { creadoEn: 'asc' } } },
+      include: { variantes: { orderBy: [{ color: 'asc' }, { volumen: 'asc' }, { sku: 'asc' }] } },
     });
 
     if (!producto) {
@@ -214,7 +214,7 @@ export class StockService {
   async actualizarProducto(id: string, dto: ActualizarProductoDto, usuarioId: string) {
     const existente = await this.prisma.product.findUnique({
       where: { id },
-      include: { variantes: { orderBy: { creadoEn: 'asc' } } },
+      include: { variantes: { orderBy: [{ color: 'asc' }, { volumen: 'asc' }, { sku: 'asc' }] } },
     });
 
     if (!existente) {
@@ -272,7 +272,7 @@ export class StockService {
       const producto = await tx.product.update({
         where: { id },
         data,
-        include: { variantes: { orderBy: { creadoEn: 'asc' } } },
+        include: { variantes: { orderBy: [{ color: 'asc' }, { volumen: 'asc' }, { sku: 'asc' }] } },
       });
 
       await tx.auditLog.create({
