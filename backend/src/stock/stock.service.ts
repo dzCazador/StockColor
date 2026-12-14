@@ -71,6 +71,67 @@ function formatearPrecio(valor: Prisma.Decimal): string {
   return valor.toFixed(2);
 }
 
+type ClaveOrdenVariante = {
+  grupo: number;
+  reflejoNum: number;
+  reflejoText: string;
+  base: number;
+  volumen: number;
+  sku: string;
+  color: string;
+};
+
+function claveOrdenVariante(v: { color: string | null; volumen: number | null; sku: string | null }): ClaveOrdenVariante {
+  const color = (v.color ?? '').trim();
+  const volumen = v.volumen ?? Number.POSITIVE_INFINITY;
+  const sku = (v.sku ?? '').trim().toLowerCase();
+  const m = color.match(/^(\d+)(?:\.(.+))?$/);
+  if (!m) {
+    const n = color.match(/^(\d+)/);
+    return {
+      grupo: 2,
+      reflejoNum: Number.POSITIVE_INFINITY,
+      reflejoText: color.toLowerCase(),
+      base: n ? Number(n[1]) : Number.POSITIVE_INFINITY,
+      volumen,
+      sku,
+      color: color.toLowerCase(),
+    };
+  }
+  const base = Number(m[1]);
+  const reflejo = m[2];
+  if (reflejo === undefined) {
+    return { grupo: 0, reflejoNum: -1, reflejoText: '', base, volumen, sku, color: color.toLowerCase() };
+  }
+  const soloNumero = /^\d+$/.test(reflejo);
+  return {
+    grupo: 1,
+    reflejoNum: soloNumero ? Number(reflejo) : Number.POSITIVE_INFINITY,
+    reflejoText: reflejo.toLowerCase(),
+    base,
+    volumen,
+    sku,
+    color: color.toLowerCase(),
+  };
+}
+
+function compararVariantes(
+  a: { color: string | null; volumen: number | null; sku: string | null },
+  b: { color: string | null; volumen: number | null; sku: string | null },
+): number {
+  const ka = claveOrdenVariante(a);
+  const kb = claveOrdenVariante(b);
+  return (
+    ka.grupo - kb.grupo ||
+    ka.reflejoNum - kb.reflejoNum ||
+    ka.reflejoText.localeCompare(kb.reflejoText, 'es') ||
+    ka.base - kb.base ||
+    ka.volumen - kb.volumen ||
+    ka.sku.localeCompare(kb.sku, 'es') ||
+    ka.color.localeCompare(kb.color, 'es')
+  );
+}
+
 function parsearFechaSoloDia(valor: string): Date {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
     throw new BadRequestException({
@@ -774,7 +835,9 @@ export class StockService {
       activo: producto.activo,
       creadoEn: producto.creadoEn,
       actualizadoEn: producto.actualizadoEn,
-      variantes: producto.variantes.map((variante) => this.mapearVariante(variante)),
+      variantes: [...producto.variantes]
+        .sort(compararVariantes)
+        .map((variante) => this.mapearVariante(variante)),
     };
   }
 
